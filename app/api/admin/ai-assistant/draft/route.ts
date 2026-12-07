@@ -104,6 +104,8 @@ async function loadLiveCatalogue(supabase: any, productType: string) {
       const features = Array.isArray(offer.features) ? offer.features.join("; ") : "";
       return [
         `Firm: ${firm?.name || "Not specified"}`,
+        firm?.website_url ? `Official company website: ${firm.website_url}` : "",
+        firm?.registration_url ? `Company registration link: ${firm.registration_url}` : "",
         `Program/account: ${program?.name || "Not specified"}`,
         `Phase: ${program?.phase || "Not specified"}`,
         `Account size: ${formatMoney(program?.native_currency || "USD", offer.account_size)}`,
@@ -206,7 +208,8 @@ async function buildPropAccountSizeReply(supabase: any, customerMessage: string)
     const { program, firm } = getRelations(offer);
     const features = Array.isArray(offer.features) ? offer.features.filter(Boolean).join("; ") : String(offer.features || "").trim();
     const details = [offer.description, features].filter(Boolean).join(" | ");
-    return `• ${firm?.name || "Firm not specified"} — ${program?.name || "Programme not specified"} (${program?.phase || "Phase not specified"}); ${formatMoney(program?.native_currency || "USD", offer.account_size)} account; FTH price: ${formatMoney(offer.currency, offer.price)}.${details ? ` Listing details: ${details}` : ""}`;
+    const companyLinks = [firm?.website_url ? `Official website: ${firm.website_url}` : "", firm?.registration_url ? `${firm.registration_link_label || "Register with the company"}: ${firm.registration_url}` : ""].filter(Boolean).join(" | ");
+    return `• ${firm?.name || "Firm not specified"} — ${program?.name || "Programme not specified"} (${program?.phase || "Phase not specified"}); ${formatMoney(program?.native_currency || "USD", offer.account_size)} account; FTH price: ${formatMoney(offer.currency, offer.price)}.${details ? ` Listing details: ${details}` : ""}${companyLinks ? ` | ${companyLinks}` : ""}`;
   };
 
   const selectionText = normalize(customerMessage);
@@ -226,14 +229,20 @@ async function buildPropAccountSizeReply(supabase: any, customerMessage: string)
     const { firm, program } = getRelations(offer);
     const isFundingTraders = normalize(firm?.name).includes("funding traders");
     const isPhaseTwo = normalize(program?.phase).includes("phase 2") || normalize(program?.name).includes("phase 2");
-    const firmInfo = isFundingTraders
-      ? `\n\nYou can also review the firm's programme information and register directly with FundingTraders here: https://fundingtraders.com/.${isPhaseTwo ? " This Funding Traders Phase 2 programme has no consistency rule." : ""}`
-      : "";
+    const companyLinks = [
+      firm?.website_url ? `Official company website: ${firm.website_url}` : "",
+      firm?.registration_url ? `${firm.registration_link_label || "Company registration"}: ${firm.registration_url}` : "",
+    ].filter(Boolean).join("\\n");
+    const firmInfo = [
+      companyLinks,
+      isFundingTraders && isPhaseTwo ? "Funding Traders Phase 2 has no consistency rule." : "",
+    ].filter(Boolean).join("\\n\\n");
+    const firmInfoBlock = firmInfo ? `\\n\\nCompany information:\\n${firmInfo}` : "";
     return `Great choice. Here is the exact FTH Marketplace listing for ${formatOffer(offer)}
 
 Open this link to review the offer: ${listingUrl(offer)}
 
-If you already have an FTH account, sign in and open the link above. If you are new to FTH, register here first: https://www.fidelitytradershub.com/register, then sign in and open the same listing link.${firmInfo}`;
+If you already have an FTH account, sign in and open the link above. If you are new to FTH, register here first: https://www.fidelitytradershub.com/register, then sign in and open the same listing link.${firmInfoBlock}`;
   }
 
   if (selected.length > 1) {
