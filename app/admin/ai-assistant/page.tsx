@@ -67,7 +67,7 @@ export default function FthAiAssistantPage() {
     } else if (/(refund|complain|complaint|not working|can't login|cannot login|access problem|expired|wrong account)/.test(lower)) {
       response = "Thanks for letting us know. I'm sorry about the inconvenience. I’m referring this to our support team so they can check your account and assist you. Please don't send your password or any OTP.";
     } else if (/(discount|cheaper|price reduction|promo|promotion|coupon|offer)/.test(lower)) {
-      response = "Thanks for your interest! I understand you’re looking for the best available price. Discounts and promotions are subject to current FTH offers and approval, so I don’t want to promise a reduction that may not be available. Which TradingView plan and subscription duration are you considering? I can refer your request to our team to confirm whether any approved offer is available.";
+      response = "Thanks for your interest! What amount are you comfortable paying for this offer? I can submit your requested price to our team for approval. If we agree on a reduced price, our team will create a discount code for you to use at website checkout. Which product or plan are you interested in?";
     } else if (productType === "prop") {
       const readyToBuy = /(ready to buy|want to buy|how (do i|can i) (pay|purchase)|make payment|payment method|checkout|buy now)/.test(lower);
       response = readyToBuy
