@@ -241,7 +241,7 @@ async function buildPropAccountSizeReply(supabase: any, customerMessage: string)
 
   if (selected.length === 1) {
     const offer = selected[0];
-    return `Great choice. Here is the exact FTH Marketplace listing for ${formatOffer(offer)}\n\nOpen this link to review the offer and complete checkout: ${listingUrl(offer)}\n\nIf you are not registered with Fidelity Traders Hub yet, create your account here first: https://www.fidelitytradershub.com/register. After registering and signing in, return to the listing link above to complete your purchase.`;
+    return `Great choice. Here is the exact FTH Marketplace listing for ${formatOffer(offer)}\n\nOpen this link to review the offer and complete checkout: ${listingUrl(offer)}\n\nIf you are new to Fidelity Traders Hub, register here first: https://www.fidelitytradershub.com/register. After registering, sign in to your account and head to the Marketplace using the exact listing link above to review the offer and complete checkout.`;
   }
 
   if (selected.length > 1) {
