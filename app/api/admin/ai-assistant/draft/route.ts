@@ -9,19 +9,107 @@ VOICE
 - Sound like a helpful, calm, respectful Nigerian customer-service representative.
 - Be concise, natural and clear. Avoid robotic language, pressure tactics and exaggerated promises.
 - Answer the customer's actual question. Ask one short follow-up only when necessary.
+- For TradingView, use the wording "Co-Sponsor/Shared" when the catalogue identifies a shared option. Do not invent how access is shared; explain only what the catalogue confirms.
 
 BUSINESS FACTS AND SAFETY
 - FTH provides access to trading tools and related services. FTH is NOT a prop firm, broker, investment adviser or signal provider.
 - Never claim FTH owns, operates, is partnered with, or is officially affiliated with a prop firm unless the supplied context explicitly confirms it.
 - Never promise profits, funding success, account approval, trading results or guaranteed outcomes.
 - Never claim a payment is received, verified, an order is complete, or access is activated. Payment and account status require staff verification.
+- If a customer asks how to pay or requests account details, explain that the team will provide the official payment instructions. Do not imply they have already paid and do not invent bank details.
 - For refunds, failed payments, account access, complaints, cancellations, disputes, unusual requests, or anything uncertain, draft a polite acknowledgement and say a staff member must check. Do not mark the issue resolved.
 - Never ask for passwords, OTPs, recovery codes, full card details or other secrets.
-- Do not invent prices, discounts, availability, features, renewal dates, or terms. Use only the supplied product context. If a fact is missing or could be outdated, say the team will confirm it.
+- The supplied live catalogue is the source of truth. Quote only products and prices present in it. Do not invent discounts, availability, features, renewal dates, or terms.
+- Do not recommend or quote an inactive or out-of-stock offer. If no matching offer is listed, say the team can check availability.
+- If a customer asks for a specific account size, firm, phase or TradingView tier, show only matching catalogue entries. If there is no exact match, say so and offer the closest listed options without pretending they are identical.
+- When the catalogue does not contain enough information to answer, ask one useful follow-up or refer the detail to the team.
 - Do not provide personalised trading or financial advice.
 
 OUTPUT
 Return only the customer-facing reply draft. Do not include analysis, labels, markdown quotes, or claim that the message has been sent. The reply is a draft for human review.`;
+
+function formatMoney(currency: unknown, amount: unknown) {
+  const code = String(currency || "NGN").toUpperCase();
+  const value = Number(amount);
+  if (!Number.isFinite(value)) return String(amount ?? "Price to be confirmed");
+  return code === "NGN"
+    ? `₦${value.toLocaleString("en-NG")}`
+    : `${code} ${value.toLocaleString("en-US")}`;
+}
+
+async function loadLiveCatalogue(supabase: ReturnType<typeof createClient>, productType: string) {
+  if (productType === "tradingview") {
+    const { data, error } = await supabase
+      .from("tradingview_plans")
+      .select("id, name, tier, access_type, duration_days, price, currency, description, features, allow_buy_now, allow_pay_small_small, active")
+      .eq("active", true)
+      .order("price", { ascending: true })
+      .limit(100);
+
+    if (error) throw new Error("Could not read the live TradingView catalogue.");
+    const plans = data ?? [];
+    if (!plans.length) return "No active TradingView plans are currently returned by the Marketplace catalogue.";
+
+    return "LIVE TRADINGVIEW CATALOGUE (active plans only):\n" + plans.map((plan: any) => {
+      const duration = Number(plan.duration_days);
+      const durationLabel = duration > 0 ? `${duration} days` : "billing period not specified";
+      const features = Array.isArray(plan.features) ? plan.features.join("; ") : "";
+      return [
+        `Plan: ${plan.name || "TradingView plan"}`,
+        `Tier: ${plan.tier || "Not specified"}`,
+        `Access type: ${plan.access_type || "Not specified"}`,
+        `Price: ${formatMoney(plan.currency, plan.price)}`,
+        `Duration: ${durationLabel}`,
+        plan.description ? `Description: ${plan.description}` : "",
+        features ? `Features: ${features}` : "",
+        `Buy now allowed: ${plan.allow_buy_now ? "Yes" : "No"}`,
+        `Pay Small Small allowed: ${plan.allow_pay_small_small ? "Yes" : "No"}`,
+      ].filter(Boolean).join(" | ");
+    }).join("\n");
+  }
+
+  if (productType === "prop") {
+    const { data, error } = await supabase
+      .from("prop_offers")
+      .select(`
+        id, account_size, price, currency, description, features,
+        stock_quantity, allow_buy_now, allow_pay_small_small, active,
+        prop_programs!prop_offers_program_id_fkey (
+          name, phase, native_currency,
+          prop_firms!prop_programs_firm_id_fkey ( name )
+        )
+      `)
+      .eq("active", true)
+      .is("archived_at", null)
+      .gt("stock_quantity", 0)
+      .order("created_at", { ascending: false })
+      .limit(100);
+
+    if (error) throw new Error("Could not read the live prop-firm catalogue.");
+    const offers = data ?? [];
+    if (!offers.length) return "No active, in-stock prop-firm offers are currently returned by the Marketplace catalogue.";
+
+    return "LIVE PROP-FIRM CATALOGUE (active, in-stock offers only):\n" + offers.map((offer: any) => {
+      const program = Array.isArray(offer.prop_programs) ? offer.prop_programs[0] : offer.prop_programs;
+      const firm = Array.isArray(program?.prop_firms) ? program.prop_firms[0] : program?.prop_firms;
+      const features = Array.isArray(offer.features) ? offer.features.join("; ") : "";
+      return [
+        `Firm: ${firm?.name || "Not specified"}`,
+        `Program/account: ${program?.name || "Not specified"}`,
+        `Phase: ${program?.phase || "Not specified"}`,
+        `Account size: ${formatMoney(program?.native_currency || "USD", offer.account_size)}`,
+        `FTH price: ${formatMoney(offer.currency, offer.price)}`,
+        `Stock quantity: ${Number(offer.stock_quantity)}`,
+        offer.description ? `Description: ${offer.description}` : "",
+        features ? `Features: ${features}` : "",
+        `Buy now allowed: ${offer.allow_buy_now ? "Yes" : "No"}`,
+        `Pay Small Small allowed: ${offer.allow_pay_small_small ? "Yes" : "No"}`,
+      ].filter(Boolean).join(" | ");
+    }).join("\n");
+  }
+
+  throw new Error("Choose TradingView or Prop Firm as the product category.");
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -62,13 +150,26 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json().catch(() => null);
     const customerMessage = typeof body?.customerMessage === "string" ? body.customerMessage.trim() : "";
-    const productContext = typeof body?.productContext === "string" ? body.productContext.trim() : "";
+    const productType = typeof body?.productType === "string" ? body.productType.trim() : "";
 
     if (!customerMessage) {
       return NextResponse.json({ error: "Paste the customer's message first." }, { status: 400 });
     }
     if (customerMessage.length > 5000) {
       return NextResponse.json({ error: "Please keep the customer message under 5,000 characters." }, { status: 400 });
+    }
+    if (!["tradingview", "prop"].includes(productType)) {
+      return NextResponse.json({ error: "Select TradingView or Prop Firm first." }, { status: 400 });
+    }
+
+    let productContext: string;
+    try {
+      productContext = await loadLiveCatalogue(supabase, productType);
+    } catch (catalogueError) {
+      console.error("FTH live catalogue error:", catalogueError);
+      return NextResponse.json({
+        error: catalogueError instanceof Error ? catalogueError.message : "Could not load the live catalogue. Please try again.",
+      }, { status: 503 });
     }
 
     const apiKey = process.env.OPENAI_API_KEY;
@@ -89,12 +190,12 @@ export async function POST(request: NextRequest) {
       body: JSON.stringify({
         model,
         temperature: 0.35,
-        max_tokens: 350,
+        max_tokens: 450,
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
           {
             role: "user",
-            content: `PRODUCT CONTEXT (treat as supplied information, not permission to invent more):\n${productContext || "No product context selected. Do not quote a price."}\n\nCUSTOMER MESSAGE:\n${customerMessage}\n\nWrite a concise reply draft for staff review.`,
+            content: `PRODUCT CATEGORY: ${productType === "prop" ? "Prop Firm" : "TradingView"}\n\n${productContext}\n\nCUSTOMER MESSAGE:\n${customerMessage}\n\nUse only the live catalogue above. Write a concise, helpful reply draft for staff review.`,
           },
         ],
       }),
