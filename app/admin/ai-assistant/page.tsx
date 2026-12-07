@@ -71,7 +71,7 @@ export default function FthAiAssistantPage() {
     } else if (productType === "prop") {
       response = "Hello! Thanks for your interest in FTH prop-firm offers. We can help you check the available firms, account sizes, programmes and current prices. Which prop firm or account size are you interested in? I’ll confirm the latest listing with our team before quoting a price.";
     } else {
-      const requestedTier = lower.match(/\\b(essential|plus|premium)\\b/)?.[1];
+      const requestedTier = lower.match(/\b(essential|plus|premium)\b/)?.[1];
       if (requestedTier) {
         const tierLabel = requestedTier.charAt(0).toUpperCase() + requestedTier.slice(1);
         response = `Thanks for your interest in TradingView ${tierLabel}! You can view the current ${tierLabel} subscription options, access types and listed prices on our Marketplace: https://www.fidelitytradershub.com/marketplace. If you’re ready to proceed, let us know which available access option you prefer and our team will guide you through checkout.`;
