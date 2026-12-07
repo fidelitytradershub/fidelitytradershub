@@ -66,8 +66,10 @@ export default function FthAiAssistantPage() {
       response = QUICK_REPLIES[1].text;
     } else if (/(refund|complain|complaint|not working|can't login|cannot login|access|expired|wrong account)/.test(lower)) {
       response = "Thanks for letting us know. I'm sorry about the inconvenience. I’m referring this to our support team so they can check your account and assist you. Please don't send your password or any OTP.";
+    } else if (productType === "prop") {
+      response = "Hello! Thanks for your interest in FTH prop-firm offers. We can help you check the available firms, account sizes, programmes and current prices. Which prop firm or account size are you interested in? I’ll confirm the latest listing with our team before quoting a price.";
     } else {
-      response = "Hello! Thanks for your interest in Fidelity Traders Hub. Our team can check the latest TradingView plans or Prop Firm offers for you. Please use Generate AI reply draft to retrieve current catalogue prices and availability.";
+      response = "Hello! Thanks for contacting Fidelity Traders Hub about TradingView. We can help you compare the available subscription tiers, access types and durations. Are you interested in Essential, Plus or Premium? I’ll confirm the current price and availability before quoting.";
     }
     setReply(response);
     setStatus("Draft created — review before sending");
