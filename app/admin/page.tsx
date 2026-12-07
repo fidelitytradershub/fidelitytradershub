@@ -173,11 +173,12 @@ export default function AdminPage() {
 
   const [newFirmName, setNewFirmName] = useState("");
   const [newFirmRegistrationUrl, setNewFirmRegistrationUrl] = useState("");
+  const [newFirmWebsiteUrl, setNewFirmWebsiteUrl] = useState("");
   const [newFirmLinkLabel, setNewFirmLinkLabel] = useState(
     "Register with this prop firm"
   );
   const [firmLinkDrafts, setFirmLinkDrafts] = useState<
-    Record<string, { registration_url: string; registration_link_label: string; active: boolean }>
+    Record<string, { website_url: string; registration_url: string; registration_link_label: string; active: boolean }>
   >({});
   const [savingFirmLinkId, setSavingFirmLinkId] = useState<string | null>(null);
   const [savingFirm, setSavingFirm] = useState(false);
@@ -1263,7 +1264,7 @@ export default function AdminPage() {
     ] = await Promise.all([
       supabase
         .from("prop_firms")
-        .select("id, name, slug, active, registration_url, registration_link_label, created_at, updated_at")
+        .select("id, name, slug, active, website_url, registration_url, registration_link_label, created_at, updated_at")
         .is("archived_at", null)
         .order("name", { ascending: true }),
 
@@ -1292,6 +1293,7 @@ export default function AdminPage() {
           firms.map((firm) => [
             firm.id,
             {
+              website_url: firm.website_url || "",
               registration_url: firm.registration_url || "",
               registration_link_label:
                 firm.registration_link_label || "Register with this prop firm",
@@ -2778,6 +2780,7 @@ Where Traders Meet Possibilities`;
         name,
         slug,
         active: true,
+        website_url: websiteUrl || null,
         registration_url: registrationUrl || null,
         registration_link_label:
           newFirmLinkLabel.trim() || "Register with this prop firm",
@@ -2792,6 +2795,7 @@ Where Traders Meet Possibilities`;
 
     setNewFirmName("");
     setNewFirmRegistrationUrl("");
+    setNewFirmWebsiteUrl("");
     setNewFirmLinkLabel("Register with this prop firm");
     await loadPropInventory();
     setSavingFirm(false);
@@ -2803,8 +2807,14 @@ Where Traders Meet Possibilities`;
     const draft = firmLinkDrafts[firm.id];
     if (!draft) return;
 
+    const websiteUrl = draft.website_url.trim();
     const registrationUrl = draft.registration_url.trim();
     const linkLabel = draft.registration_link_label.trim();
+
+    if (websiteUrl && !/^https?:\\/\\//i.test(websiteUrl)) {
+      alert("Official website must begin with http:// or https://");
+      return;
+    }
 
     if (registrationUrl && !/^https?:\/\//i.test(registrationUrl)) {
       alert("Registration link must begin with http:// or https://");
@@ -2816,6 +2826,7 @@ Where Traders Meet Possibilities`;
     const { error } = await supabase
       .from("prop_firms")
       .update({
+        website_url: websiteUrl || null,
         registration_url: registrationUrl || null,
         registration_link_label:
           linkLabel || "Register with this prop firm",
@@ -2833,7 +2844,7 @@ Where Traders Meet Possibilities`;
 
     await loadPropInventory();
     setSavingFirmLinkId(null);
-    alert(`${firm.name} registration link saved.`);
+    alert(`${firm.name} website and registration links saved.`);
   }
 
   async function createPropProgram() {
@@ -4394,6 +4405,14 @@ Where Traders Meet Possibilities`;
 
             <input
               type="url"
+              placeholder="Official company website (optional)"
+              value={newFirmWebsiteUrl}
+              onChange={(e) => setNewFirmWebsiteUrl(e.target.value)}
+              className="mt-3 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3"
+            />
+
+            <input
+              type="url"
               placeholder="Registration/affiliate link (optional)"
               value={newFirmRegistrationUrl}
               onChange={(e) => setNewFirmRegistrationUrl(e.target.value)}
@@ -4426,6 +4445,7 @@ Where Traders Meet Possibilities`;
                 <div className="mt-3 space-y-4">
                   {propFirms.map((firm) => {
                     const draft = firmLinkDrafts[firm.id] || {
+                      website_url: firm.website_url || "",
                       registration_url: firm.registration_url || "",
                       registration_link_label:
                         firm.registration_link_label ||
@@ -4459,6 +4479,19 @@ Where Traders Meet Possibilities`;
                           Visible
                         </label>
                       </div>
+
+                      <input
+                        type="url"
+                        placeholder="Official company website (e.g. https://example.com)"
+                        value={draft.website_url}
+                        onChange={(e) =>
+                          setFirmLinkDrafts((current) => ({
+                            ...current,
+                            [firm.id]: { ...draft, website_url: e.target.value },
+                          }))
+                        }
+                        className="mt-3 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm"
+                      />
 
                       <input
                         type="url"
@@ -4500,7 +4533,7 @@ Where Traders Meet Possibilities`;
                       >
                         {savingFirmLinkId === firm.id
                           ? "Saving..."
-                          : "Save Registration Link"}
+                          : "Save Website & Registration Links"}
                       </button>
                     </div>
                     );
