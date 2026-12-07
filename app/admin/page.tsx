@@ -2811,7 +2811,7 @@ Where Traders Meet Possibilities`;
     const registrationUrl = draft.registration_url.trim();
     const linkLabel = draft.registration_link_label.trim();
 
-    if (websiteUrl && !/^https?:\\/\\//i.test(websiteUrl)) {
+    if (websiteUrl && !/^https?:\/\//i.test(websiteUrl)) {
       alert("Official website must begin with http:// or https://");
       return;
     }
