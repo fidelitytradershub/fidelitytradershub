@@ -62,13 +62,19 @@ export default function FthAiAssistantPage() {
     return () => { active = false; };
   }, [router]);
 
-  function createTemplateDraft() {
+  async function createTemplateDraft() {
     const message = customerMessage.trim();
     if (!message) {
       setReply("Paste the customer's message first.");
       return;
     }
     const lower = message.toLowerCase();
+    const needsLiveCatalogue = productType === "tradingview" || productType === "prop";
+    const isHumanHandoff = /(already paid|payment sent|sent (the )?(money|payment)|made (the )?payment|transferred|transfer sent|receipt (attached|sent)|proof of payment|i have paid|i paid|refund|complain|complaint|not working|can't login|cannot login|access problem|expired|wrong account|discount|cheaper|price reduction|promo|promotion|coupon|offer)/.test(lower);
+    if (needsLiveCatalogue && !isHumanHandoff) {
+      await generateAiDraft();
+      return;
+    }
     let response = "";
     if (/(already paid|payment sent|sent (the )?(money|payment)|made (the )?payment|transferred|transfer sent|receipt (attached|sent)|proof of payment|i have paid|i paid)/.test(lower)) {
       response = QUICK_REPLIES[1].text;
@@ -237,7 +243,7 @@ export default function FthAiAssistantPage() {
               <option value="prop">Prop Firm accounts</option>
             </select>
             <button onClick={generateAiDraft} disabled={generating} className="mt-5 w-full rounded-xl bg-blue-600 px-5 py-3 font-black transition hover:bg-blue-500 disabled:cursor-wait disabled:opacity-60">{generating ? "Checking catalogue..." : "Generate AI reply draft"}</button>
-            <button onClick={createTemplateDraft} className="mt-3 w-full rounded-xl border border-slate-700 px-5 py-3 text-sm font-bold hover:bg-slate-800">Use basic template instead</button>
+            <button onClick={createTemplateDraft} className="mt-3 w-full rounded-xl border border-slate-700 px-5 py-3 text-sm font-bold hover:bg-slate-800">{productType === "tradingview" || productType === "prop" ? "Use catalogue-based reply" : "Use basic template instead"}</button>
             <p className="mt-3 text-xs text-slate-500">Payment, complaints and account problems are directed to a human instead of being treated as resolved.</p>
           </section>
 
