@@ -71,7 +71,13 @@ export default function FthAiAssistantPage() {
     } else if (productType === "prop") {
       response = "Hello! Thanks for your interest in FTH prop-firm offers. We can help you check the available firms, account sizes, programmes and current prices. Which prop firm or account size are you interested in? I’ll confirm the latest listing with our team before quoting a price.";
     } else {
-      response = "Hello! Thanks for contacting Fidelity Traders Hub about TradingView. We can help you compare the available subscription tiers, access types and durations. Are you interested in Essential, Plus or Premium? I’ll confirm the current price and availability before quoting.";
+      const requestedTier = lower.match(/\\b(essential|plus|premium)\\b/)?.[1];
+      if (requestedTier) {
+        const tierLabel = requestedTier.charAt(0).toUpperCase() + requestedTier.slice(1);
+        response = `Thanks for your interest in TradingView ${tierLabel}! You can view the current ${tierLabel} subscription options, access types and listed prices on our Marketplace: https://www.fidelitytradershub.com/marketplace. If you’re ready to proceed, let us know which available access option you prefer and our team will guide you through checkout.`;
+      } else {
+        response = "Hello! Thanks for contacting Fidelity Traders Hub about TradingView. We can help you compare the available subscription tiers, access types and durations. Which plan are you interested in: Essential, Plus or Premium? I’ll confirm the current price and availability before quoting.";
+      }
     }
     setReply(response);
     setStatus("Draft created — review before sending");
