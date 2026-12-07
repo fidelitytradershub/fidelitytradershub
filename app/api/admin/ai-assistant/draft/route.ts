@@ -85,7 +85,7 @@ async function loadLiveCatalogue(supabase: any, productType: string) {
         stock_quantity, allow_buy_now, allow_pay_small_small, active,
         prop_programs!prop_offers_program_id_fkey (
           name, phase, native_currency,
-          prop_firms!prop_programs_firm_id_fkey ( name )
+          prop_firms!prop_programs_firm_id_fkey ( name, website_url, registration_url, registration_link_label )
         )
       `)
       .eq("active", true)
@@ -184,7 +184,7 @@ async function buildPropAccountSizeReply(supabase: any, customerMessage: string)
       id, account_size, price, currency, stock_quantity, description, features,
       prop_programs!prop_offers_program_id_fkey (
         name, phase, native_currency,
-        prop_firms!prop_programs_firm_id_fkey ( name )
+        prop_firms!prop_programs_firm_id_fkey ( name, website_url, registration_url, registration_link_label )
       )
     `)
     .eq("active", true)
