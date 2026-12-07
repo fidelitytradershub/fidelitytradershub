@@ -37,7 +37,7 @@ function formatMoney(currency: unknown, amount: unknown) {
     : `${code} ${value.toLocaleString("en-US")}`;
 }
 
-async function loadLiveCatalogue(supabase: ReturnType<typeof createClient>, productType: string) {
+async function loadLiveCatalogue(supabase: any, productType: string) {
   if (productType === "tradingview") {
     const { data, error } = await supabase
       .from("tradingview_plans")
