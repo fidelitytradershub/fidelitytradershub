@@ -243,7 +243,7 @@ export default function FthAiAssistantPage() {
               <option value="prop">Prop Firm accounts</option>
             </select>
             <button onClick={generateAiDraft} disabled={generating} className="mt-5 w-full rounded-xl bg-blue-600 px-5 py-3 font-black transition hover:bg-blue-500 disabled:cursor-wait disabled:opacity-60">{generating ? "Checking catalogue..." : "Generate AI reply draft"}</button>
-            <button onClick={createTemplateDraft} className="mt-3 w-full rounded-xl border border-slate-700 px-5 py-3 text-sm font-bold hover:bg-slate-800">{productType === "tradingview" || productType === "prop" ? "Use catalogue-based reply" : "Use basic template instead"}</button>
+            <button onClick={createTemplateDraft} className="mt-3 w-full rounded-xl border border-slate-700 px-5 py-3 text-sm font-bold hover:bg-slate-800">{productType === "tradingview" || productType === "prop" ? "Check live catalogue (recommended)" : "Use basic template instead"}</button>
             <p className="mt-3 text-xs text-slate-500">Payment, complaints and account problems are directed to a human instead of being treated as resolved.</p>
           </section>
 
