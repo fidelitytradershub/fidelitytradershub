@@ -121,9 +121,9 @@ async function loadLiveCatalogue(supabase: any, productType: string) {
 }
 
 async function buildPropAccountSizeReply(supabase: any, customerMessage: string) {
-  const mentionsAccount = /\\b(account|funded|challenge|prop\\s*firm|firm)\\b/i.test(customerMessage);
-  const sizeMatch = customerMessage.match(/\\$\\s*([\\d,]+(?:\\.\\d+)?)(?:\\s*(k))?/i)
-    || customerMessage.match(/\\b([\\d,]+(?:\\.\\d+)?)\\s*(k)\\b/i);
+  const mentionsAccount = /\b(account|funded|challenge|prop\s*firm|firm)\b/i.test(customerMessage);
+  const sizeMatch = customerMessage.match(/\$\s*([\d,]+(?:\.\d+)?)(?:\s*(k))?/i)
+    || customerMessage.match(/\b([\d,]+(?:\.\d+)?)\s*(k)\b/i);
   if (!mentionsAccount || !sizeMatch) return null;
 
   const rawSize = Number(String(sizeMatch[1]).replace(/,/g, ""));
@@ -168,7 +168,7 @@ async function buildPropAccountSizeReply(supabase: any, customerMessage: string)
     return `• ${firm?.name || "Firm not specified"} — ${program?.name || "Programme not specified"} (${program?.phase || "Phase not specified"}); ${formatMoney(program?.native_currency || "USD", offer.account_size)} account; FTH price: ${formatMoney(offer.currency, offer.price)}.`;
   });
 
-  return `Yes. These are the active FTH listings I found for a ${formatMoney("USD", requestedSize)} account:\\n\\n${lines.join("\\n")}\\n\\nWhich firm and programme would you prefer? Once you choose the exact offer, our team will send you its FTH Marketplace listing link so you can review the details and pay through website checkout.`;
+  return `Yes. These are the active FTH listings I found for a ${formatMoney("USD", requestedSize)} account:\n\n${lines.join("\n")}\n\nWhich firm and programme would you prefer? Once you choose the exact offer, our team will send you its FTH Marketplace listing link so you can review the details and pay through website checkout.`;
 }
 
 export async function POST(request: NextRequest) {
