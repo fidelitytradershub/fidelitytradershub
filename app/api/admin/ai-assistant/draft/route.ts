@@ -139,7 +139,7 @@ async function buildTradingViewCatalogueReply(supabase: any, customerMessage: st
     const access = normalized(value);
     return access.includes("shared") || access.includes("co sponsor") || access.includes("cosponsor")
       ? "Shared/Co-Sponsor"
-      : String(value || "Access type as listed");
+      : "Use Alone";
   };
   const message = normalized(customerMessage);
   const selected = plans.filter((plan: any) => {
@@ -158,7 +158,8 @@ async function buildTradingViewCatalogueReply(supabase: any, customerMessage: st
     const duration = Number(plan.duration_days);
     const durationText = duration > 0 ? ` / ${duration} days` : "";
     const accessLabel = displayAccessType(plan.access_type);
-    const label = [plan.name, plan.tier, accessLabel].filter(Boolean).join(" — ");
+    const tierLabel = plan.tier || plan.name || "TradingView";
+    const label = `${tierLabel} (${accessLabel})`;
     const price = formatMoney(plan.currency, plan.price);
     const row = `• ${label || "TradingView option"}: ${price}${durationText}`;
     const key = [normalized(plan.name), normalized(plan.tier), normalized(accessLabel), normalized(plan.currency), String(plan.price), String(plan.duration_days)].join("|");
