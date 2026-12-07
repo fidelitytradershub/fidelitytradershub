@@ -2765,7 +2765,13 @@ Where Traders Meet Possibilities`;
       return;
     }
 
+    const websiteUrl = newFirmWebsiteUrl.trim();
     const registrationUrl = newFirmRegistrationUrl.trim();
+
+    if (websiteUrl && !/^https?:\/\//i.test(websiteUrl)) {
+      alert("Official website must begin with http:// or https://");
+      return;
+    }
 
     if (registrationUrl && !/^https?:\/\//i.test(registrationUrl)) {
       alert("Registration link must begin with http:// or https://");
