@@ -166,7 +166,7 @@ async function buildPropAccountSizeReply(supabase: any, customerMessage: string)
     if (!offers.length) {
       const accountSizes: number[] = available
         .map((offer: any): number => Number(offer.account_size))
-        .filter((size): size is number => Number.isFinite(size) && size > 0);
+        .filter((size: number) => Number.isFinite(size) && size > 0);
       const sizes = Array.from(new Set<number>(accountSizes))
         .sort((a, b) => Math.abs(a - requestedSize) - Math.abs(b - requestedSize))
         .slice(0, 4);
