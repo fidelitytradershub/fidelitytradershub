@@ -135,6 +135,12 @@ async function buildTradingViewCatalogueReply(supabase: any, customerMessage: st
   }
 
   const normalized = (value: unknown) => String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const displayAccessType = (value: unknown) => {
+    const access = normalized(value);
+    return access.includes("shared") || access.includes("co sponsor") || access.includes("cosponsor")
+      ? "Shared/Co-Sponsor"
+      : String(value || "Access type as listed");
+  };
   const message = normalized(customerMessage);
   const selected = plans.filter((plan: any) => {
     const searchable = normalized([plan.name, plan.tier, plan.access_type].filter(Boolean).join(" "));
@@ -144,15 +150,21 @@ async function buildTradingViewCatalogueReply(supabase: any, customerMessage: st
 
   if (isReady && selected.length === 1) {
     const plan = selected[0];
-    return `Great. You selected ${plan.name || plan.tier || "the TradingView option"} — ${plan.access_type || "access type as listed"} at ${formatMoney(plan.currency, plan.price)}. Please register or sign in to your FTH account, then open the Marketplace to review the option and complete checkout: https://www.fidelitytradershub.com/register and https://www.fidelitytradershub.com/marketplace. If you already have an account, sign in and go straight to the Marketplace.`;
+    return `Great. You selected ${plan.name || plan.tier || "the TradingView option"} — ${displayAccessType(plan.access_type)} at ${formatMoney(plan.currency, plan.price)}. Please register or sign in to your FTH account, then open the Marketplace to review the option and complete checkout: https://www.fidelitytradershub.com/register and https://www.fidelitytradershub.com/marketplace. If you already have an account, sign in and go straight to the Marketplace.`;
   }
 
-  const options = plans.map((plan: any) => {
+  const optionRows = new Map<string, string>();
+  plans.forEach((plan: any) => {
     const duration = Number(plan.duration_days);
     const durationText = duration > 0 ? ` / ${duration} days` : "";
-    const label = [plan.name, plan.tier, plan.access_type].filter(Boolean).join(" — ");
-    return `• ${label || "TradingView option"}: ${formatMoney(plan.currency, plan.price)}${durationText}`;
+    const accessLabel = displayAccessType(plan.access_type);
+    const label = [plan.name, plan.tier, accessLabel].filter(Boolean).join(" — ");
+    const price = formatMoney(plan.currency, plan.price);
+    const row = `• ${label || "TradingView option"}: ${price}${durationText}`;
+    const key = [normalized(plan.name), normalized(plan.tier), normalized(accessLabel), normalized(plan.currency), String(plan.price), String(plan.duration_days)].join("|");
+    if (!optionRows.has(key)) optionRows.set(key, row);
   });
+  const options = Array.from(optionRows.values());
 
   return `Thanks for your interest in TradingView. These are the currently available options and prices in the FTH Marketplace:\n\n${options.join("\n")}\n\nPlease tell me which option you prefer. Once you've chosen and confirmed, I'll guide you to register or sign in and complete your purchase through our Marketplace: https://www.fidelitytradershub.com/marketplace.`;
 }
