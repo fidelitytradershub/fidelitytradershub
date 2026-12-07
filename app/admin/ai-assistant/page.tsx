@@ -66,6 +66,8 @@ export default function FthAiAssistantPage() {
       response = QUICK_REPLIES[1].text;
     } else if (/(refund|complain|complaint|not working|can't login|cannot login|access|expired|wrong account)/.test(lower)) {
       response = "Thanks for letting us know. I'm sorry about the inconvenience. I’m referring this to our support team so they can check your account and assist you. Please don't send your password or any OTP.";
+    } else if (/(discount|cheaper|price reduction|promo|promotion|coupon|offer)/.test(lower)) {
+      response = "Thanks for your interest! I understand you’re looking for the best available price. Discounts and promotions are subject to current FTH offers and approval, so I don’t want to promise a reduction that may not be available. Which TradingView plan and subscription duration are you considering? I can refer your request to our team to confirm whether any approved offer is available.";
     } else if (productType === "prop") {
       response = "Hello! Thanks for your interest in FTH prop-firm offers. We can help you check the available firms, account sizes, programmes and current prices. Which prop firm or account size are you interested in? I’ll confirm the latest listing with our team before quoting a price.";
     } else {
