@@ -3770,6 +3770,10 @@ Where Traders Meet Possibilities`;
               <span className="w-5 text-center" aria-hidden="true">⌁</span>
               <span>Scanner Control</span>
             </a>
+            <a href="/admin/ai-assistant" className="mt-2 flex w-full items-center gap-3 rounded-xl border border-violet-500/40 bg-violet-500/10 px-4 py-3 text-left text-sm font-black text-violet-200 transition hover:bg-violet-500/20 hover:text-white">
+              <span className="w-5 text-center" aria-hidden="true">✦</span>
+              <span>AI Sales Assistant</span>
+            </a>
 
             <button
               type="button"
@@ -4054,6 +4058,9 @@ Where Traders Meet Possibilities`;
           className="mt-2 block rounded-xl border border-blue-500/40 bg-blue-500/10 px-4 py-3 text-sm font-black text-blue-300"
         >
           Scanner Control
+        </a>
+        <a href="/admin/ai-assistant" className="mt-2 block rounded-xl border border-violet-500/40 bg-violet-500/10 px-4 py-3 text-sm font-black text-violet-200">
+          ✦ AI Sales Assistant
         </a>
         <button
           type="button"
