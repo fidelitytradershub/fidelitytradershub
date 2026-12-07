@@ -62,14 +62,17 @@ export default function FthAiAssistantPage() {
     }
     const lower = message.toLowerCase();
     let response = "";
-    if (/(paid|payment|transfer|receipt|proof|sent the money)/.test(lower)) {
+    if (/(already paid|payment sent|sent (the )?(money|payment)|made (the )?payment|transferred|transfer sent|receipt (attached|sent)|proof of payment|i have paid|i paid)/.test(lower)) {
       response = QUICK_REPLIES[1].text;
-    } else if (/(refund|complain|complaint|not working|can't login|cannot login|access|expired|wrong account)/.test(lower)) {
+    } else if (/(refund|complain|complaint|not working|can't login|cannot login|access problem|expired|wrong account)/.test(lower)) {
       response = "Thanks for letting us know. I'm sorry about the inconvenience. I’m referring this to our support team so they can check your account and assist you. Please don't send your password or any OTP.";
     } else if (/(discount|cheaper|price reduction|promo|promotion|coupon|offer)/.test(lower)) {
       response = "Thanks for your interest! I understand you’re looking for the best available price. Discounts and promotions are subject to current FTH offers and approval, so I don’t want to promise a reduction that may not be available. Which TradingView plan and subscription duration are you considering? I can refer your request to our team to confirm whether any approved offer is available.";
     } else if (productType === "prop") {
-      response = "Hello! Thanks for your interest in FTH prop-firm offers. We can help you check the available firms, account sizes, programmes and current prices. Which prop firm or account size are you interested in? I’ll confirm the latest listing with our team before quoting a price.";
+      const readyToBuy = /(ready to buy|want to buy|how (do i|can i) (pay|purchase)|make payment|payment method|checkout|buy now)/.test(lower);
+      response = readyToBuy
+        ? "Great! Once you've chosen the exact prop-firm account you want, our team will send you the link to that account on the FTH website. Click the link, review the account details and complete your payment securely on the website. Which firm, programme and account size would you like?"
+        : "Hello! Thanks for your interest in FTH prop-firm offers. We can help you choose from the firms, programmes and account sizes currently listed on our Marketplace. Which firm or account size are you interested in?";
     } else {
       const requestedTier = lower.match(/\b(essential|plus|premium)\b/)?.[1];
       if (requestedTier) {
