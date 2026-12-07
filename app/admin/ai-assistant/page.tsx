@@ -30,6 +30,7 @@ export default function FthAiAssistantPage() {
   const [reply, setReply] = useState("");
   const [status, setStatus] = useState("Draft-only prototype");
   const [copied, setCopied] = useState(false);
+  const [generating, setGenerating] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -64,7 +65,7 @@ export default function FthAiAssistantPage() {
     [productId]
   );
 
-  function createDraft() {
+  function createTemplateDraft() {
     const message = customerMessage.trim();
     if (!message) {
       setReply("Paste the customer's message first.");
@@ -84,6 +85,30 @@ export default function FthAiAssistantPage() {
     setReply(response);
     setStatus("Draft created — review before sending");
     setCopied(false);
+  }
+
+  async function generateAiDraft() {
+    const message = customerMessage.trim();
+    if (!message) { setReply("Paste the customer message first."); return; }
+    setGenerating(true);
+    setStatus("Preparing an AI draft for your review...");
+    setCopied(false);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) { setStatus("Your session has expired. Please sign in again."); return; }
+      const response = await fetch("/api/admin/ai-assistant/draft", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({ customerMessage: message, productContext: selectedProduct.name + ": " + selectedProduct.price + ". " + selectedProduct.detail }),
+      });
+      const result = await response.json();
+      if (!response.ok) { setStatus(result.error || "Could not generate an AI draft."); return; }
+      setReply(result.reply);
+      setStatus("AI draft created with " + result.model + ". Review it before copying or sending.");
+    } catch {
+      setStatus("Could not reach the AI service. Check your connection and try again.");
+    } finally { setGenerating(false); }
   }
 
   async function copyReply() {
@@ -127,7 +152,7 @@ export default function FthAiAssistantPage() {
 
         <div className="mt-6 rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4">
           <p className="font-bold text-amber-200">Safe preview mode — no WhatsApp messages are sent</p>
-          <p className="mt-1 text-sm leading-6 text-amber-100/80">This is the first working preparation screen. It creates editable reply drafts only. It is not yet connected to an AI model, WhatsApp, customer inbox, or live product database. Confirm all prices and offers against the current FTH admin catalogue before sending.</p>
+          <p className="mt-1 text-sm leading-6 text-amber-100/80">AI drafts are generated only when the server has been configured with an AI provider key. Every reply remains editable and requires staff review. This screen does not send WhatsApp messages or connect to a live customer inbox. Confirm prices and offers against the current FTH catalogue before sending.</p>
         </div>
 
         <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(320px,.9fr)]">
@@ -140,7 +165,8 @@ export default function FthAiAssistantPage() {
             <select value={productId} onChange={(event) => setProductId(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white">
               {PRODUCTS.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
-            <button onClick={createDraft} className="mt-5 w-full rounded-xl bg-blue-600 px-5 py-3 font-black transition hover:bg-blue-500">Create reply draft</button>
+            <button onClick={generateAiDraft} disabled={generating} className="mt-5 w-full rounded-xl bg-blue-600 px-5 py-3 font-black transition hover:bg-blue-500 disabled:cursor-wait disabled:opacity-60">{generating ? "Preparing AI draft..." : "Generate AI reply draft"}</button>
+            <button onClick={createTemplateDraft} className="mt-3 w-full rounded-xl border border-slate-700 px-5 py-3 text-sm font-bold hover:bg-slate-800">Use basic template instead</button>
             <p className="mt-3 text-xs text-slate-500">Draft logic is deliberately conservative. Payment, complaints and account problems are directed to a human instead of being treated as resolved.</p>
           </section>
 
@@ -177,7 +203,7 @@ export default function FthAiAssistantPage() {
           <h2 className="text-xl font-black">Next build stages</h2>
           <ol className="mt-4 grid gap-3 text-sm text-slate-300 md:grid-cols-2">
             <li className="rounded-xl bg-slate-950 p-4"><strong className="text-emerald-300">1. Reply Studio</strong><br/>Prepare and review responses here. This prototype is the starting point.</li>
-            <li className="rounded-xl bg-slate-950 p-4"><strong>2. Live AI model</strong><br/>Connect a server-side AI provider key and FTH knowledge base.</li>
+            <li className="rounded-xl bg-slate-950 p-4"><strong className="text-emerald-300">2. Server-side AI draft endpoint</strong><br/>Secure endpoint is in place; add the provider key in the hosting environment to activate it.</li>
             <li className="rounded-xl bg-slate-950 p-4"><strong>3. WhatsApp test connection</strong><br/>Create Meta Business assets and test using a separate test number.</li>
             <li className="rounded-xl bg-slate-950 p-4"><strong>4. Inbox + hybrid automation</strong><br/>Add staff approval, safe automatic FAQs, audit logs and manual takeover.</li>
           </ol>
