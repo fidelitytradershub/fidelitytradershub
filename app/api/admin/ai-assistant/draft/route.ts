@@ -120,6 +120,43 @@ async function loadLiveCatalogue(supabase: any, productType: string) {
   throw new Error("Choose TradingView or Prop Firm as the product category.");
 }
 
+async function buildTradingViewCatalogueReply(supabase: any, customerMessage: string) {
+  const { data, error } = await supabase
+    .from("tradingview_plans")
+    .select("id, name, tier, access_type, duration_days, price, currency, description, active")
+    .eq("active", true)
+    .order("price", { ascending: true })
+    .limit(100);
+
+  if (error) throw new Error("Could not read the live TradingView catalogue.");
+  const plans = data ?? [];
+  if (!plans.length) {
+    return "Thanks for your interest in TradingView. We don't currently have active TradingView options listed. Our team can check availability for you.";
+  }
+
+  const normalized = (value: unknown) => String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const message = normalized(customerMessage);
+  const selected = plans.filter((plan: any) => {
+    const searchable = normalized([plan.name, plan.tier, plan.access_type].filter(Boolean).join(" "));
+    return searchable && message.includes(searchable);
+  });
+  const isReady = /\b(ready to (buy|purchase|proceed)|i('m| am) (ready|interested in buying)|let('s| us) proceed|i agree|that works|i will take it|i want to (buy|purchase))\b/i.test(customerMessage);
+
+  if (isReady && selected.length === 1) {
+    const plan = selected[0];
+    return `Great. You selected ${plan.name || plan.tier || "the TradingView option"} — ${plan.access_type || "access type as listed"} at ${formatMoney(plan.currency, plan.price)}. Please register or sign in to your FTH account, then open the Marketplace to review the option and complete checkout: https://www.fidelitytradershub.com/register and https://www.fidelitytradershub.com/marketplace. If you already have an account, sign in and go straight to the Marketplace.`;
+  }
+
+  const options = plans.map((plan: any) => {
+    const duration = Number(plan.duration_days);
+    const durationText = duration > 0 ? ` / ${duration} days` : "";
+    const label = [plan.name, plan.tier, plan.access_type].filter(Boolean).join(" — ");
+    return `• ${label || "TradingView option"}: ${formatMoney(plan.currency, plan.price)}${durationText}`;
+  });
+
+  return `Thanks for your interest in TradingView. These are the currently available options and prices in the FTH Marketplace:\n\n${options.join("\n")}\n\nPlease tell me which option you prefer. Once you've chosen and confirmed, I'll guide you to register or sign in and complete your purchase through our Marketplace: https://www.fidelitytradershub.com/marketplace.`;
+}
+
 async function buildPropAccountSizeReply(supabase: any, customerMessage: string) {
   const mentionsAccount = /\b(account|funded|challenge|prop\s*firm|firm)\b/i.test(customerMessage);
   const sizeMatch = customerMessage.match(/\$\s*([\d,]+(?:\.\d+)?)(?:\s*(k))?/i)
@@ -250,6 +287,18 @@ export async function POST(request: NextRequest) {
     }
     if (!["tradingview", "prop"].includes(productType)) {
       return NextResponse.json({ error: "Select TradingView or Prop Firm first." }, { status: 400 });
+    }
+
+    if (productType === "tradingview") {
+      try {
+        const catalogueReply = await buildTradingViewCatalogueReply(supabase, customerMessage);
+        return NextResponse.json({ reply: catalogueReply, model: "live-catalogue-rule" });
+      } catch (catalogueError) {
+        console.error("FTH TradingView catalogue lookup error:", catalogueError);
+        return NextResponse.json({
+          error: catalogueError instanceof Error ? catalogueError.message : "Could not check the live TradingView catalogue. Please try again.",
+        }, { status: 503 });
+      }
     }
 
     if (productType === "prop") {
