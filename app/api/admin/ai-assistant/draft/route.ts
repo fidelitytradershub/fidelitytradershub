@@ -207,6 +207,35 @@ async function buildPropAccountSizeReply(supabase: any, customerMessage: string)
     return `• ${firm?.name || "Firm not specified"} — ${program?.name || "Programme not specified"} (${program?.phase || "Phase not specified"}); ${formatMoney(program?.native_currency || "USD", offer.account_size)} account; FTH price: ${formatMoney(offer.currency, offer.price)}.`;
   };
 
+  const selectionText = normalize(customerMessage);
+  const selected = available.filter((offer: any) => {
+    const { program, firm } = getRelations(offer);
+    const firmName = normalize(firm?.name);
+    const programName = normalize(program?.name);
+    const phase = normalize(program?.phase);
+    const matchesName = firmName && selectionText.includes(firmName)
+      && ((programName && selectionText.includes(programName)) || (phase && selectionText.includes(phase)));
+    return Boolean(matchesName)
+      && (!Number.isFinite(requestedSize) || Math.abs(Number(offer.account_size) - requestedSize) < 0.000001);
+  });
+
+  if (selected.length === 1) {
+    const offer = selected[0];
+    return `Great choice. Here is the exact FTH Marketplace listing for ${formatOffer(offer)}
+
+Open this link to review the offer: ${listingUrl(offer)}
+
+If you already have an FTH account, sign in and open the link above. If you are new to FTH, register here first: https://www.fidelitytradershub.com/register, then sign in and open the same listing link.`;
+  }
+
+  if (selected.length > 1) {
+    return `I found more than one available listing matching that choice:
+
+${selected.map(formatOffer).join("\\n")}
+
+Please include the account size or programme phase so I can identify the exact listing.`;
+  }
+
   if (Number.isFinite(requestedSize) && requestedSize > 0 && (mentionsAccount || sizeMatch)) {
     const offers = available.filter((offer: any) =>
       Math.abs(Number(offer.account_size) - requestedSize) < 0.000001
@@ -229,24 +258,6 @@ async function buildPropAccountSizeReply(supabase: any, customerMessage: string)
     return `Yes. These are the active FTH listings I found for a ${formatMoney("USD", requestedSize)} account:\n\n${lines.join("\n")}\n\nWhich firm and programme would you like? Reply with the firm and programme name, and I'll send the exact listing link.\n\nIf you haven't created an FTH customer account yet, register first: https://www.fidelitytradershub.com/register. After registration and sign-in, open the selected listing link to continue to checkout.`;
   }
 
-  const selectionText = normalize(customerMessage);
-  const selected = available.filter((offer: any) => {
-    const { program, firm } = getRelations(offer);
-    const firmName = normalize(firm?.name);
-    const programName = normalize(program?.name);
-    const phase = normalize(program?.phase);
-    return firmName && selectionText.includes(firmName)
-      && ((programName && selectionText.includes(programName)) || (phase && selectionText.includes(phase)));
-  });
-
-  if (selected.length === 1) {
-    const offer = selected[0];
-    return `Great choice. Here is the exact FTH Marketplace listing for ${formatOffer(offer)}\n\nOpen this link to review the offer and complete checkout: ${listingUrl(offer)}\n\nIf you are new to Fidelity Traders Hub, register here first: https://www.fidelitytradershub.com/register. After registering, sign in to your account and head to the Marketplace using the exact listing link above to review the offer and complete checkout.`;
-  }
-
-  if (selected.length > 1) {
-    return `I found more than one available listing matching that choice:\n\n${selected.map(formatOffer).join("\n")}\n\nPlease specify the programme and phase so I can send the correct listing link.`;
-  }
 
   if (mentionsAccount || /\\b(prop firm|funded account|challenge account|account size)\\b/i.test(customerMessage)) {
     const sizes = Array.from(new Set<number>(available
