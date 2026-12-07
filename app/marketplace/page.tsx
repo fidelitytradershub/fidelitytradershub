@@ -1093,6 +1093,7 @@ export default function MarketplacePage() {
             return (
               <div
                 key={product.id}
+                id={`prop-offer-${product.id}`}
                 className="group flex h-full flex-col rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--shadow-sm)] transition hover:-translate-y-0.5 hover:shadow-[var(--shadow-md)]"
               >
               <div className="flex items-start justify-between gap-4">
