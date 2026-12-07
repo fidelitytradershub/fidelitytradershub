@@ -1,0 +1,21 @@
+name: FTH AI reply safety tests
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/api/admin/ai-assistant/draft/route.ts"
+      - "lib/fth-ai-reply-rules.mjs"
+      - "tests/fth-ai-reply-rules.test.mjs"
+      - "package.json"
+      - ".github/workflows/fth-ai-reply-tests.yml"
+  push:
+    branches: [feat/fth-ai-sales-assistant]
+jobs:
+  reply-safety:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm test
