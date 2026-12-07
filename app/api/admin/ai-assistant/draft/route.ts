@@ -174,14 +174,14 @@ async function buildTradingViewCatalogueReply(supabase: any, customerMessage: st
 function buildHumanHandoffReply(customerMessage: string) {
   const message = customerMessage.toLowerCase();
   const cases: Array<[RegExp, string]> = [
-    [/\\b(refund|chargeback|cancel my order|cancel my subscription)\\b/, "refund or cancellation request"],
-    [/\\b(paid|payment sent|sent the money|transfer done|i have transferred|receipt|proof of payment|payment screenshot|debit(ed)? my account)\\b/, "payment verification or payment issue"],
-    [/\\b(cannot|can't|unable to|not able to).{0,35}\\b(login|log in|sign in|access|activate|activation|renew|renewal)\\b|\\b(access|login|activation).{0,35}\\b(problem|issue|not working|failed)\\b/, "account access or activation issue"],
-    [/\\b(renew|renewal|extend my subscription|upgrade|downgrade|change my plan)\\b/, "renewal or plan-change request"],
-    [/\\b(speak to|talk to|contact) (a )?(human|person|agent|staff|admin|team member)\\b|\\breal person\\b/, "request to speak with a team member"],
-    [/\\b(angry|disappointed|unacceptable|scam|fraud|report you|complaint|complain|lawyer|legal action)\\b/, "customer complaint or escalation"],
-    [/\\b(drawdown|consistency rule|consistency rules|payout rule|payout rules|profit target|trading rules|weekend holding|news trading|minimum trading days)\\b/, "firm-specific trading rules that need confirmation"],
-    [/\\b(voice note|audio message)\\b/, "voice message that needs staff review"],
+    [/\b(refund|chargeback|cancel my order|cancel my subscription)\b/, "refund or cancellation request"],
+    [/\b(paid|payment sent|sent the money|transfer done|i have transferred|receipt|proof of payment|payment screenshot|debit(ed)? my account)\b/, "payment verification or payment issue"],
+    [/\b(cannot|can't|unable to|not able to).{0,35}\b(login|log in|sign in|access|activate|activation|renew|renewal)\b|\b(access|login|activation).{0,35}\b(problem|issue|not working|failed)\b/, "account access or activation issue"],
+    [/\b(renew|renewal|extend my subscription|upgrade|downgrade|change my plan)\b/, "renewal or plan-change request"],
+    [/\b(speak to|talk to|contact) (a )?(human|person|agent|staff|admin|team member)\b|\breal person\b/, "request to speak with a team member"],
+    [/\b(angry|disappointed|unacceptable|scam|fraud|report you|complaint|complain|lawyer|legal action)\b/, "customer complaint or escalation"],
+    [/\b(drawdown|consistency rule|consistency rules|payout rule|payout rules|profit target|trading rules|weekend holding|news trading|minimum trading days)\b/, "firm-specific trading rules that need confirmation"],
+    [/\b(voice note|audio message)\b/, "voice message that needs staff review"],
   ];
   const match = cases.find(([pattern]) => pattern.test(message));
   if (!match) return null;
@@ -249,12 +249,12 @@ async function buildPropAccountSizeReply(supabase: any, customerMessage: string)
     const companyLinks = [
       firm?.website_url ? `Official company website: ${firm.website_url}` : "",
       firm?.registration_url ? `${firm.registration_link_label || "Company registration"}: ${firm.registration_url}` : "",
-    ].filter(Boolean).join("\\n");
+    ].filter(Boolean).join("\n");
     const firmInfo = [
       companyLinks,
       isFundingTraders && isPhaseTwo ? "Funding Traders Phase 2 has no consistency rule." : "",
-    ].filter(Boolean).join("\\n\\n");
-    const firmInfoBlock = firmInfo ? `\\n\\nCompany information:\\n${firmInfo}` : "";
+    ].filter(Boolean).join("\n\n");
+    const firmInfoBlock = firmInfo ? `\n\nCompany information:\n${firmInfo}` : "";
     return `Great choice. Here is the exact FTH Marketplace listing for ${formatOffer(offer)}
 
 Open this link to review the offer: ${listingUrl(offer)}
@@ -265,7 +265,7 @@ If you already have an FTH account, sign in and open the link above. If you are 
   if (selected.length > 1) {
     return `I found more than one available listing matching that choice:
 
-${selected.map(formatOffer).join("\\n")}
+${selected.map(formatOffer).join("\n")}
 
 Please include the account size or programme phase so I can identify the exact listing.`;
   }
@@ -293,7 +293,7 @@ Please include the account size or programme phase so I can identify the exact l
   }
 
 
-  if (mentionsAccount || /\\b(prop firm|funded account|challenge account|account size)\\b/i.test(customerMessage)) {
+  if (mentionsAccount || /\b(prop firm|funded account|challenge account|account size)\b/i.test(customerMessage)) {
     const sizes = Array.from(new Set<number>(available
       .map((offer: any) => Number(offer.account_size))
       .filter((size: number) => Number.isFinite(size) && size > 0)))
