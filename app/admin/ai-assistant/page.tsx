@@ -19,6 +19,13 @@ export default function FthAiAssistantPage() {
   const [checking, setChecking] = useState(true);
   const [allowed, setAllowed] = useState(false);
   const [adminEmail, setAdminEmail] = useState("");
+  const [adminRole, setAdminRole] = useState<Role | null>(null);
+  const [discountProduct, setDiscountProduct] = useState<"tradingview" | "prop_firm">("tradingview");
+  const [listedPrice, setListedPrice] = useState("");
+  const [approvedPrice, setApprovedPrice] = useState("");
+  const [discountCustomer, setDiscountCustomer] = useState("");
+  const [creatingDiscount, setCreatingDiscount] = useState(false);
+  const [createdDiscount, setCreatedDiscount] = useState("");
   const [customerMessage, setCustomerMessage] = useState("");
   const [productType, setProductType] = useState<ProductType>("tradingview");
   const [reply, setReply] = useState("");
@@ -47,6 +54,7 @@ export default function FthAiAssistantPage() {
         return;
       }
       setAdminEmail(user.email || "");
+      setAdminRole(String(profile?.role) as Role);
       setAllowed(true);
       setChecking(false);
     }
@@ -109,6 +117,68 @@ export default function FthAiAssistantPage() {
     } catch {
       setStatus("Could not reach the AI service. Check your connection and try again.");
     } finally { setGenerating(false); }
+  }
+
+  async function createApprovedDiscountCode() {
+    if (!["admin", "super_admin"].includes(String(adminRole))) {
+      setStatus("Only an authorised admin or super admin can create discount codes.");
+      return;
+    }
+
+    const listed = Number(listedPrice);
+    const approved = Number(approvedPrice);
+    if (!Number.isFinite(listed) || !Number.isFinite(approved) || listed <= 0 || approved < 0 || approved >= listed) {
+      setStatus("Enter valid prices. The approved price must be lower than the listed price.");
+      return;
+    }
+    if (!window.confirm(`Confirm approval: reduce this customer's price from NGN ${listed.toLocaleString()} to NGN ${approved.toLocaleString()}?`)) return;
+
+    setCreatingDiscount(true);
+    setCreatedDiscount("");
+    setStatus("Creating a restricted discount code...");
+    try {
+      const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      const bytes = new Uint8Array(10);
+      window.crypto.getRandomValues(bytes);
+      const code = "FTH-" + Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join("");
+      const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
+      const { data: codeId, error } = await supabase.rpc("admin_create_discount_code", {
+        p_code: code,
+        p_kind: "fixed",
+        p_value: Number((listed - approved).toFixed(2)),
+        p_applies_to: [discountProduct],
+        p_maximum_discount: Number((listed - approved).toFixed(2)),
+        p_minimum_order: listed,
+        p_max_total_uses: 1,
+        p_max_uses_per_user: 1,
+        p_expires_at: expiresAt,
+      });
+      if (error || !codeId) {
+        setStatus(error?.message || "The discount code was not confirmed as created. Check the main Admin discount-code page.");
+        return;
+      }
+
+      const { data: savedCode, error: verifyError } = await supabase
+        .from("discount_codes")
+        .select("id, code, active, expires_at, applies_to, max_total_uses")
+        .eq("id", codeId)
+        .maybeSingle();
+
+      if (verifyError || !savedCode || !savedCode.active || savedCode.code !== code) {
+        setStatus("The code creation request returned, but its active status could not be verified. Do not send a code yet; check Admin → Discount Codes.");
+        return;
+      }
+
+      setCreatedDiscount(code);
+      const productLabel = discountProduct === "prop_firm" ? "Prop Firm" : "TradingView";
+      setReply(`Your ${productLabel} discount has been approved. Please use code ${code} at FTH website checkout. It is valid for one successful redemption and expires in 48 hours. Please make sure the selected product matches the approved offer.`);
+      setCopied(false);
+      setStatus("Discount code created and active. Review the customer reply before sending.");
+    } catch {
+      setStatus("Could not create or verify the discount code. Please check the Admin discount-code page before trying again.");
+    } finally {
+      setCreatingDiscount(false);
+    }
   }
 
   async function copyReply() {
@@ -184,6 +254,40 @@ export default function FthAiAssistantPage() {
             <p className="mt-4 text-xs text-slate-500" aria-live="polite">{status}</p>
           </section>
         </div>
+
+        <section className="mt-6 rounded-3xl border border-emerald-500/30 bg-slate-900 p-5 sm:p-7">
+          <h2 className="text-xl font-black">Admin discount approval & code creation</h2>
+          <p className="mt-2 text-sm leading-6 text-slate-400">Use this only after you have personally agreed the reduced price with the customer. The code is limited to the selected product category, one total redemption, and 48 hours. It is not customer-locked: whoever redeems it first can use it.</p>
+          {["admin", "super_admin"].includes(String(adminRole)) ? (
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              <div>
+                <label className="block text-sm font-semibold text-slate-200">Customer name or reference (optional)</label>
+                <input value={discountCustomer} onChange={(event) => setDiscountCustomer(event.target.value)} placeholder="Customer / WhatsApp reference" className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white" />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-slate-200">Product category</label>
+                <select value={discountProduct} onChange={(event) => setDiscountProduct(event.target.value as "tradingview" | "prop_firm")} className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white">
+                  <option value="tradingview">TradingView</option>
+                  <option value="prop_firm">Prop Firm</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-slate-200">Current listed price (NGN)</label>
+                <input type="number" min="1" value={listedPrice} onChange={(event) => setListedPrice(event.target.value)} placeholder="e.g. 45000" className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white" />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-slate-200">Agreed customer price (NGN)</label>
+                <input type="number" min="0" value={approvedPrice} onChange={(event) => setApprovedPrice(event.target.value)} placeholder="e.g. 40000" className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white" />
+              </div>
+              <div className="md:col-span-2">
+                <button type="button" onClick={createApprovedDiscountCode} disabled={creatingDiscount || !listedPrice || !approvedPrice} className="w-full rounded-xl bg-emerald-500 px-5 py-3 font-black text-slate-950 disabled:cursor-wait disabled:opacity-50">{creatingDiscount ? "Creating code..." : "Approve price & create one-use code"}</button>
+                {createdDiscount && <p className="mt-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-200">Active code: <strong>{createdDiscount}</strong> — the customer reply has been prepared on the right.</p>}
+              </div>
+            </div>
+          ) : (
+            <p className="mt-4 text-sm text-amber-300">Code creation is restricted to admin and super admin roles. Finance users can prepare replies but cannot create codes here.</p>
+          )}
+        </section>
 
         <section className="mt-6 rounded-3xl border border-slate-800 bg-slate-900 p-5 sm:p-7">
           <h2 className="text-xl font-black">Approved quick replies</h2>
