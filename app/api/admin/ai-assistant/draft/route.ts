@@ -57,7 +57,7 @@ async function loadLiveCatalogue(supabase: any, productType: string) {
     const plans = data ?? [];
     if (!plans.length) return "No active TradingView plans are currently returned by the Marketplace catalogue.";
 
-    return "LIVE TRADINGVIEW CATALOGUE (active plans only):\\n" + plans.map((plan: any) => {
+    return "LIVE TRADINGVIEW CATALOGUE (active plans only):\n" + plans.map((plan: any) => {
       const duration = Number(plan.duration_days);
       const durationLabel = duration > 0 ? `${duration} days` : "billing period not specified";
       const features = Array.isArray(plan.features) ? plan.features.join("; ") : "";
@@ -72,7 +72,7 @@ async function loadLiveCatalogue(supabase: any, productType: string) {
         `Buy now allowed: ${plan.allow_buy_now ? "Yes" : "No"}`,
         `Pay Small Small allowed: ${plan.allow_pay_small_small ? "Yes" : "No"}`,
       ].filter(Boolean).join(" | ");
-    }).join("\\n");
+    }).join("\n");
   }
 
   if (productType === "prop") {
@@ -96,7 +96,7 @@ async function loadLiveCatalogue(supabase: any, productType: string) {
     const offers = data ?? [];
     if (!offers.length) return "No active, in-stock prop-firm offers are currently returned by the Marketplace catalogue.";
 
-    return "LIVE PROP-FIRM CATALOGUE (active, in-stock offers only):\\n" + offers.map((offer: any) => {
+    return "LIVE PROP-FIRM CATALOGUE (active, in-stock offers only):\n" + offers.map((offer: any) => {
       const program = Array.isArray(offer.prop_programs) ? offer.prop_programs[0] : offer.prop_programs;
       const firm = Array.isArray(program?.prop_firms) ? program.prop_firms[0] : program?.prop_firms;
       const features = Array.isArray(offer.features) ? offer.features.join("; ") : "";
@@ -112,7 +112,7 @@ async function loadLiveCatalogue(supabase: any, productType: string) {
         `Buy now allowed: ${offer.allow_buy_now ? "Yes" : "No"}`,
         `Pay Small Small allowed: ${offer.allow_pay_small_small ? "Yes" : "No"}`,
       ].filter(Boolean).join(" | ");
-    }).join("\\n");
+    }).join("\n");
   }
 
   throw new Error("Choose TradingView or Prop Firm as the product category.");
@@ -212,11 +212,11 @@ export async function POST(request: NextRequest) {
         messages: [
           {
             role: "system",
-            content: `${SYSTEM_PROMPT}\\n\\nAPPROVED FTH KNOWLEDGE BASE (follow these business rules):\\n${knowledgeBase}`,
+            content: `${SYSTEM_PROMPT}\n\nAPPROVED FTH KNOWLEDGE BASE (follow these business rules):\n${knowledgeBase}`,
           },
           {
             role: "user",
-            content: `PRODUCT CATEGORY: ${productType === "prop" ? "Prop Firm" : "TradingView"}\\n\\n${productContext}\\n\\nCUSTOMER MESSAGE:\\n${customerMessage}\\n\\nUse only the live catalogue for current product facts. Follow the approved FTH knowledge base for business policies. Write a concise, helpful reply draft for staff review.`,
+            content: `PRODUCT CATEGORY: ${productType === "prop" ? "Prop Firm" : "TradingView"}\n\n${productContext}\n\nCUSTOMER MESSAGE:\n${customerMessage}\n\nUse only the live catalogue for current product facts. Follow the approved FTH knowledge base for business policies. Write a concise, helpful reply draft for staff review.`,
           },
         ],
       }),
