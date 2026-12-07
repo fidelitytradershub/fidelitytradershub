@@ -227,7 +227,7 @@ async function buildPropAccountSizeReply(supabase: any, customerMessage: string)
     const isFundingTraders = normalize(firm?.name).includes("funding traders");
     const isPhaseTwo = normalize(program?.phase).includes("phase 2") || normalize(program?.name).includes("phase 2");
     const firmInfo = isFundingTraders
-      ? `\n\nYou can also review the firm's programme information and register directly with FundingTraders here: https://fundingtraders.com/.${isPhaseTwo ? " The FTH listing identifies this as Phase 2; the no-consistency-rule detail should be confirmed against the current programme terms on the firm's website before purchase." : ""}`
+      ? `\n\nYou can also review the firm's programme information and register directly with FundingTraders here: https://fundingtraders.com/.${isPhaseTwo ? " This Funding Traders Phase 2 programme has no consistency rule." : ""}`
       : "";
     return `Great choice. Here is the exact FTH Marketplace listing for ${formatOffer(offer)}
 
