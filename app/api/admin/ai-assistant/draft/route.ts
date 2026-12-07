@@ -164,10 +164,11 @@ async function buildPropAccountSizeReply(supabase: any, customerMessage: string)
     );
 
     if (!offers.length) {
-      const sizes = Array.from(new Set(available
-        .map((offer: any) => Number(offer.account_size))
-        .filter((size: number) => Number.isFinite(size) && size > 0)))
-        .sort((a: number, b: number) => Math.abs(a - requestedSize) - Math.abs(b - requestedSize))
+      const accountSizes: number[] = available
+        .map((offer: any): number => Number(offer.account_size))
+        .filter((size): size is number => Number.isFinite(size) && size > 0);
+      const sizes = Array.from(new Set<number>(accountSizes))
+        .sort((a, b) => Math.abs(a - requestedSize) - Math.abs(b - requestedSize))
         .slice(0, 4);
       const alternatives = sizes.length
         ? ` The closest account sizes currently listed are: ${sizes.map((size: number) => formatMoney("USD", size)).join(", ")}.`
