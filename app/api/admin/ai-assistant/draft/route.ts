@@ -121,9 +121,9 @@ async function loadLiveCatalogue(supabase: any, productType: string) {
 }
 
 async function buildPropAccountSizeReply(supabase: any, customerMessage: string) {
-  const mentionsAccount = /\\b(account|funded|challenge|prop\\s*firm|firm)\\b/i.test(customerMessage);
-  const sizeMatch = customerMessage.match(/\\$\\s*([\\d,]+(?:\\.\\d+)?)(?:\\s*(k))?/i)
-    || customerMessage.match(/\\b([\\d,]+(?:\\.\\d+)?)\\s*(k)\\b/i);
+  const mentionsAccount = /\b(account|funded|challenge|prop\s*firm|firm)\b/i.test(customerMessage);
+  const sizeMatch = customerMessage.match(/\$\s*([\d,]+(?:\.\d+)?)(?:\s*(k))?/i)
+    || customerMessage.match(/\b([\d,]+(?:\.\d+)?)\s*(k)\b/i);
   const rawSize = sizeMatch ? Number(String(sizeMatch[1]).replace(/,/g, "")) : NaN;
   const requestedSize = Number.isFinite(rawSize)
     ? rawSize * (String(sizeMatch?.[2] || "").toLowerCase() === "k" ? 1000 : 1)
@@ -176,7 +176,7 @@ async function buildPropAccountSizeReply(supabase: any, customerMessage: string)
     }
 
     const lines = offers.map(formatOffer);
-    return `Yes. These are the active FTH listings I found for a ${formatMoney("USD", requestedSize)} account:\\n\\n${lines.join("\\n")}\\n\\nWhich firm and programme would you like? Reply with the firm and programme name, and I'll send the exact listing link.\\n\\nIf you haven't created an FTH customer account yet, register first: https://www.fidelitytradershub.com/register. After registration and sign-in, open the selected listing link to continue to checkout.`;
+    return `Yes. These are the active FTH listings I found for a ${formatMoney("USD", requestedSize)} account:\n\n${lines.join("\n")}\n\nWhich firm and programme would you like? Reply with the firm and programme name, and I'll send the exact listing link.\n\nIf you haven't created an FTH customer account yet, register first: https://www.fidelitytradershub.com/register. After registration and sign-in, open the selected listing link to continue to checkout.`;
   }
 
   const selectionText = normalize(customerMessage);
@@ -191,11 +191,11 @@ async function buildPropAccountSizeReply(supabase: any, customerMessage: string)
 
   if (selected.length === 1) {
     const offer = selected[0];
-    return `Great choice. Here is the exact FTH Marketplace listing for ${formatOffer(offer)}\\n\\nOpen this link to review the offer and complete checkout: ${listingUrl(offer)}\\n\\nIf you are not registered with Fidelity Traders Hub yet, create your account here first: https://www.fidelitytradershub.com/register. After registering and signing in, return to the listing link above to complete your purchase.`;
+    return `Great choice. Here is the exact FTH Marketplace listing for ${formatOffer(offer)}\n\nOpen this link to review the offer and complete checkout: ${listingUrl(offer)}\n\nIf you are not registered with Fidelity Traders Hub yet, create your account here first: https://www.fidelitytradershub.com/register. After registering and signing in, return to the listing link above to complete your purchase.`;
   }
 
   if (selected.length > 1) {
-    return `I found more than one available listing matching that choice:\\n\\n${selected.map(formatOffer).join("\\n")}\\n\\nPlease specify the programme and phase so I can send the correct listing link.`;
+    return `I found more than one available listing matching that choice:\n\n${selected.map(formatOffer).join("\n")}\n\nPlease specify the programme and phase so I can send the correct listing link.`;
   }
 
   return null;
