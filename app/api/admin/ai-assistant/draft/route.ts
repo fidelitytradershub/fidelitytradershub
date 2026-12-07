@@ -248,7 +248,18 @@ async function buildPropAccountSizeReply(supabase: any, customerMessage: string)
     return `I found more than one available listing matching that choice:\n\n${selected.map(formatOffer).join("\n")}\n\nPlease specify the programme and phase so I can send the correct listing link.`;
   }
 
-  return null;
+  if (mentionsAccount || /\\b(prop firm|funded account|challenge account|account size)\\b/i.test(customerMessage)) {
+    const sizes = Array.from(new Set<number>(available
+      .map((offer: any) => Number(offer.account_size))
+      .filter((size: number) => Number.isFinite(size) && size > 0)))
+      .sort((a, b) => a - b);
+    const sizeList = sizes.length
+      ? `Available account sizes include: ${sizes.map((size) => formatMoney("USD", size)).join(", ")}.`
+      : "I can't see any active, in-stock prop-firm accounts in the catalogue right now.";
+    return `I'd be happy to check that for you. What account size are you looking for? ${sizeList}`;
+  }
+
+  return `Thanks for your interest in FTH Prop Firm accounts. What account size are you looking for? I'll check our live catalogue and show you the matching active offers, including the firm, programme, phase and FTH price. Once you choose an offer, I'll send you its exact Marketplace listing link.`;
 }
 export async function POST(request: NextRequest) {
   try {
