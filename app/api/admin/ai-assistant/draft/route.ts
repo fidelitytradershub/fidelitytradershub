@@ -155,19 +155,18 @@ async function buildTradingViewCatalogueReply(supabase: any, customerMessage: st
 
   const optionRows = new Map<string, string>();
   plans.forEach((plan: any) => {
-    const duration = Number(plan.duration_days);
-    const durationText = duration > 0 ? ` / ${duration} days` : "";
+    const durationText = " / 30 days";
     const accessLabel = displayAccessType(plan.access_type);
     const tierLabel = plan.tier || plan.name || "TradingView";
     const label = `${tierLabel} (${accessLabel})`;
     const price = formatMoney(plan.currency, plan.price);
     const row = `• ${label || "TradingView option"}: ${price}${durationText}`;
-    const key = [normalized(plan.name), normalized(plan.tier), normalized(accessLabel), normalized(plan.currency), String(plan.price), String(plan.duration_days)].join("|");
+    const key = [normalized(plan.name), normalized(plan.tier), normalized(accessLabel), normalized(plan.currency), String(plan.price), "30"].join("|");
     if (!optionRows.has(key)) optionRows.set(key, row);
   });
   const options = Array.from(optionRows.values());
 
-  return `Thanks for your interest in TradingView. These are the currently available options and prices in the FTH Marketplace:\n\n${options.join("\n")}\n\nPlease tell me which option you prefer. Once you've chosen and confirmed, I'll guide you to register or sign in and complete your purchase through our Marketplace: https://www.fidelitytradershub.com/marketplace.`;
+  return `Thanks for your interest in TradingView. These are the currently available options and prices in the FTH Marketplace:\n\n${options.join("\n")}\n\nPlease tell me which option you prefer. Once you've chosen an option, I'll confirm whether you already have an FTH account before sharing the right next step.`;
 }
 
 async function buildPropAccountSizeReply(supabase: any, customerMessage: string) {
