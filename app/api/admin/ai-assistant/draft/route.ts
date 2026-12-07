@@ -181,7 +181,7 @@ async function buildPropAccountSizeReply(supabase: any, customerMessage: string)
   const { data, error } = await supabase
     .from("prop_offers")
     .select(`
-      id, account_size, price, currency, stock_quantity,
+      id, account_size, price, currency, stock_quantity, description, features,
       prop_programs!prop_offers_program_id_fkey (
         name, phase, native_currency,
         prop_firms!prop_programs_firm_id_fkey ( name )
@@ -204,7 +204,9 @@ async function buildPropAccountSizeReply(supabase: any, customerMessage: string)
   const listingUrl = (offer: any) => `https://www.fidelitytradershub.com/marketplace#prop-offer-${encodeURIComponent(offer.id)}`;
   const formatOffer = (offer: any) => {
     const { program, firm } = getRelations(offer);
-    return `• ${firm?.name || "Firm not specified"} — ${program?.name || "Programme not specified"} (${program?.phase || "Phase not specified"}); ${formatMoney(program?.native_currency || "USD", offer.account_size)} account; FTH price: ${formatMoney(offer.currency, offer.price)}.`;
+    const features = Array.isArray(offer.features) ? offer.features.filter(Boolean).join("; ") : String(offer.features || "").trim();
+    const details = [offer.description, features].filter(Boolean).join(" | ");
+    return `• ${firm?.name || "Firm not specified"} — ${program?.name || "Programme not specified"} (${program?.phase || "Phase not specified"}); ${formatMoney(program?.native_currency || "USD", offer.account_size)} account; FTH price: ${formatMoney(offer.currency, offer.price)}.${details ? ` Listing details: ${details}` : ""}`;
   };
 
   const selectionText = normalize(customerMessage);
@@ -221,11 +223,17 @@ async function buildPropAccountSizeReply(supabase: any, customerMessage: string)
 
   if (selected.length === 1) {
     const offer = selected[0];
+    const { firm, program } = getRelations(offer);
+    const isFundingTraders = normalize(firm?.name).includes("funding traders");
+    const isPhaseTwo = normalize(program?.phase).includes("phase 2") || normalize(program?.name).includes("phase 2");
+    const firmInfo = isFundingTraders
+      ? `\n\nYou can also review the firm's programme information and register directly with FundingTraders here: https://fundingtraders.com/.${isPhaseTwo ? " The FTH listing identifies this as Phase 2; the no-consistency-rule detail should be confirmed against the current programme terms on the firm's website before purchase." : ""}`
+      : "";
     return `Great choice. Here is the exact FTH Marketplace listing for ${formatOffer(offer)}
 
 Open this link to review the offer: ${listingUrl(offer)}
 
-If you already have an FTH account, sign in and open the link above. If you are new to FTH, register here first: https://www.fidelitytradershub.com/register, then sign in and open the same listing link.`;
+If you already have an FTH account, sign in and open the link above. If you are new to FTH, register here first: https://www.fidelitytradershub.com/register, then sign in and open the same listing link.${firmInfo}`;
   }
 
   if (selected.length > 1) {
