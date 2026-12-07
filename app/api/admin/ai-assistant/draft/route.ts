@@ -121,19 +121,18 @@ async function loadLiveCatalogue(supabase: any, productType: string) {
 }
 
 async function buildPropAccountSizeReply(supabase: any, customerMessage: string) {
-  const mentionsAccount = /\b(account|funded|challenge|prop\s*firm|firm)\b/i.test(customerMessage);
-  const sizeMatch = customerMessage.match(/\$\s*([\d,]+(?:\.\d+)?)(?:\s*(k))?/i)
-    || customerMessage.match(/\b([\d,]+(?:\.\d+)?)\s*(k)\b/i);
-  if (!mentionsAccount || !sizeMatch) return null;
-
-  const rawSize = Number(String(sizeMatch[1]).replace(/,/g, ""));
-  const requestedSize = Number.isFinite(rawSize) ? rawSize * (String(sizeMatch[2] || "").toLowerCase() === "k" ? 1000 : 1) : NaN;
-  if (!Number.isFinite(requestedSize) || requestedSize <= 0) return null;
+  const mentionsAccount = /\\b(account|funded|challenge|prop\\s*firm|firm)\\b/i.test(customerMessage);
+  const sizeMatch = customerMessage.match(/\\$\\s*([\\d,]+(?:\\.\\d+)?)(?:\\s*(k))?/i)
+    || customerMessage.match(/\\b([\\d,]+(?:\\.\\d+)?)\\s*(k)\\b/i);
+  const rawSize = sizeMatch ? Number(String(sizeMatch[1]).replace(/,/g, "")) : NaN;
+  const requestedSize = Number.isFinite(rawSize)
+    ? rawSize * (String(sizeMatch?.[2] || "").toLowerCase() === "k" ? 1000 : 1)
+    : NaN;
 
   const { data, error } = await supabase
     .from("prop_offers")
     .select(`
-      account_size, price, currency, stock_quantity,
+      id, account_size, price, currency, stock_quantity,
       prop_programs!prop_offers_program_id_fkey (
         name, phase, native_currency,
         prop_firms!prop_programs_firm_id_fkey ( name )
@@ -146,31 +145,61 @@ async function buildPropAccountSizeReply(supabase: any, customerMessage: string)
     .limit(100);
 
   if (error) throw new Error("Could not read the live prop-firm catalogue.");
-  const offers = (data ?? []).filter((offer: any) =>
-    Math.abs(Number(offer.account_size) - requestedSize) < 0.000001
-  );
-
-  if (!offers.length) {
-    const sizes = Array.from(new Set((data ?? [])
-      .map((offer: any) => Number(offer.account_size))
-      .filter((size: number) => Number.isFinite(size) && size > 0)))
-      .sort((a: number, b: number) => Math.abs(a - requestedSize) - Math.abs(b - requestedSize))
-      .slice(0, 4);
-    const alternatives = sizes.length
-      ? ` The closest account sizes currently listed are: ${sizes.map((size: number) => formatMoney("USD", size)).join(", ")}.`
-      : " We currently have no active, in-stock prop-firm offers listed.";
-    return `Thanks for asking about a ${formatMoney("USD", requestedSize)} account. I couldn't find an active, in-stock offer of that exact size in the FTH catalogue.${alternatives} Would you like me to help you check one of these alternatives?`;
-  }
-
-  const lines = offers.map((offer: any) => {
+  const available = data ?? [];
+  const normalize = (value: unknown) => String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const getRelations = (offer: any) => {
     const program = Array.isArray(offer.prop_programs) ? offer.prop_programs[0] : offer.prop_programs;
     const firm = Array.isArray(program?.prop_firms) ? program.prop_firms[0] : program?.prop_firms;
+    return { program, firm };
+  };
+  const listingUrl = (offer: any) => `https://www.fidelitytradershub.com/marketplace#prop-offer-${encodeURIComponent(offer.id)}`;
+  const formatOffer = (offer: any) => {
+    const { program, firm } = getRelations(offer);
     return `• ${firm?.name || "Firm not specified"} — ${program?.name || "Programme not specified"} (${program?.phase || "Phase not specified"}); ${formatMoney(program?.native_currency || "USD", offer.account_size)} account; FTH price: ${formatMoney(offer.currency, offer.price)}.`;
+  };
+
+  if (Number.isFinite(requestedSize) && requestedSize > 0 && (mentionsAccount || sizeMatch)) {
+    const offers = available.filter((offer: any) =>
+      Math.abs(Number(offer.account_size) - requestedSize) < 0.000001
+    );
+
+    if (!offers.length) {
+      const sizes = Array.from(new Set(available
+        .map((offer: any) => Number(offer.account_size))
+        .filter((size: number) => Number.isFinite(size) && size > 0)))
+        .sort((a: number, b: number) => Math.abs(a - requestedSize) - Math.abs(b - requestedSize))
+        .slice(0, 4);
+      const alternatives = sizes.length
+        ? ` The closest account sizes currently listed are: ${sizes.map((size: number) => formatMoney("USD", size)).join(", ")}.`
+        : " We currently have no active, in-stock prop-firm offers listed.";
+      return `Thanks for asking about a ${formatMoney("USD", requestedSize)} account. I couldn't find an active, in-stock offer of that exact size in the FTH catalogue.${alternatives} Would you like me to check one of these alternatives?`;
+    }
+
+    const lines = offers.map(formatOffer);
+    return `Yes. These are the active FTH listings I found for a ${formatMoney("USD", requestedSize)} account:\\n\\n${lines.join("\\n")}\\n\\nWhich firm and programme would you like? Reply with the firm and programme name, and I'll send the exact listing link.\\n\\nIf you haven't created an FTH customer account yet, register first: https://www.fidelitytradershub.com/register. After registration and sign-in, open the selected listing link to continue to checkout.`;
+  }
+
+  const selectionText = normalize(customerMessage);
+  const selected = available.filter((offer: any) => {
+    const { program, firm } = getRelations(offer);
+    const firmName = normalize(firm?.name);
+    const programName = normalize(program?.name);
+    const phase = normalize(program?.phase);
+    return firmName && selectionText.includes(firmName)
+      && ((programName && selectionText.includes(programName)) || (phase && selectionText.includes(phase)));
   });
 
-  return `Yes. These are the active FTH listings I found for a ${formatMoney("USD", requestedSize)} account:\n\n${lines.join("\n")}\n\nWhich firm and programme would you prefer? Once you choose the exact offer, our team will send you its FTH Marketplace listing link so you can review the details and pay through website checkout.`;
-}
+  if (selected.length === 1) {
+    const offer = selected[0];
+    return `Great choice. Here is the exact FTH Marketplace listing for ${formatOffer(offer)}\\n\\nOpen this link to review the offer and complete checkout: ${listingUrl(offer)}\\n\\nIf you are not registered with Fidelity Traders Hub yet, create your account here first: https://www.fidelitytradershub.com/register. After registering and signing in, return to the listing link above to complete your purchase.`;
+  }
 
+  if (selected.length > 1) {
+    return `I found more than one available listing matching that choice:\\n\\n${selected.map(formatOffer).join("\\n")}\\n\\nPlease specify the programme and phase so I can send the correct listing link.`;
+  }
+
+  return null;
+}
 export async function POST(request: NextRequest) {
   try {
     const authorization = request.headers.get("authorization") || "";
