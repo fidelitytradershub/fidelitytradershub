@@ -124,6 +124,16 @@ export default function AdminPage() {
   const [tvCoSponsorVisible, setTvCoSponsorVisible] = useState(false);
   const [savingTvPlan, setSavingTvPlan] = useState(false);
   const [tvSubscriptions, setTvSubscriptions] = useState<any[]>([]);
+  const [renewalSearch, setRenewalSearch] = useState("");
+  const [renewalStatusFilter, setRenewalStatusFilter] = useState("all");
+  const [renewalDateEditor, setRenewalDateEditor] = useState<{
+    key: string;
+    table: "offline_customer_purchases" | "tradingview_subscriptions";
+    id: string;
+    startedAt: string;
+    expiresAt: string;
+  } | null>(null);
+  const [savingRenewalDates, setSavingRenewalDates] = useState(false);
   const [tvPendingDeliveries, setTvPendingDeliveries] = useState<any[]>([]);
   const [tvDeliveryDrafts, setTvDeliveryDrafts] = useState<
     Record<string, {
@@ -170,6 +180,9 @@ export default function AdminPage() {
     claimCode: string;
     claimUrl: string;
   }>>({});
+  const [offlinePropDeliveryDrafts, setOfflinePropDeliveryDrafts] = useState<Record<string, { deliveryMethod: string; deliveryUsername: string; deliveryPassword: string; deliveryMessage: string; claimCode: string; claimUrl: string; orderStatus: string }>>({});
+  const [processingOfflinePropId, setProcessingOfflinePropId] = useState<string | null>(null);
+  const [propDeliverySourceFilter, setPropDeliverySourceFilter] = useState<"all" | "website" | "offline">("all");
 
   const [newFirmName, setNewFirmName] = useState("");
   const [newFirmRegistrationUrl, setNewFirmRegistrationUrl] = useState("");
@@ -1208,6 +1221,48 @@ export default function AdminPage() {
       .update({ renewal_followup_status: status }).eq("id", purchaseId);
     if (error) return alert(`Could not update renewal status: ${error.message}`);
     await loadUnifiedCustomerWorkspace();
+  }
+
+  function dateInputValue(value: unknown) {
+    if (!value) return "";
+    const date = new Date(String(value));
+    if (!Number.isFinite(date.getTime())) return "";
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  }
+
+  function openRenewalDateEditor(record: any) {
+    if (!record.dateTable || !record.dateRecordId) return;
+    setRenewalDateEditor({
+      key: record.key,
+      table: record.dateTable,
+      id: record.dateRecordId,
+      startedAt: dateInputValue(record.startedAt),
+      expiresAt: dateInputValue(record.expiresAt),
+    });
+  }
+
+  async function saveRenewalDates() {
+    if (!renewalDateEditor) return;
+    if (!renewalDateEditor.startedAt || !renewalDateEditor.expiresAt) {
+      return alert("Please enter both the activation date and expiry date.");
+    }
+    const startedAt = new Date(`${renewalDateEditor.startedAt}T12:00:00`);
+    const expiresAt = new Date(`${renewalDateEditor.expiresAt}T12:00:00`);
+    if (!Number.isFinite(startedAt.getTime()) || !Number.isFinite(expiresAt.getTime()) || expiresAt <= startedAt) {
+      return alert("The expiry date must be later than the activation date.");
+    }
+
+    setSavingRenewalDates(true);
+    const { error } = await supabase
+      .from(renewalDateEditor.table)
+      .update({ started_at: startedAt.toISOString(), expires_at: expiresAt.toISOString() })
+      .eq("id", renewalDateEditor.id);
+    setSavingRenewalDates(false);
+    if (error) return alert(`Could not update subscription dates: ${error.message}`);
+
+    setRenewalDateEditor(null);
+    await Promise.all([loadUnifiedCustomerWorkspace(), loadTradingViewSubscriptions()]);
+    alert("TradingView activation and expiry dates have been updated.");
   }
 
   async function savePurchaseCost(table: string, id: string, currentCost: unknown) {
@@ -3219,6 +3274,90 @@ Where Traders Meet Possibilities`;
     alert(`Order marked as ${label}.`);
   }
 
+  function getOfflinePropDeliveryDraft(purchase: any) {
+    return offlinePropDeliveryDrafts[purchase.id] || {
+      deliveryMethod: purchase.delivery_method || "credentials",
+      deliveryUsername: purchase.delivery_username || "",
+      deliveryPassword: purchase.delivery_password || "",
+      deliveryMessage: purchase.delivery_message || "",
+      claimCode: purchase.claim_code || "",
+      claimUrl: purchase.claim_url || "",
+      orderStatus: purchase.order_status || "processing",
+    };
+  }
+
+  function updateOfflinePropDeliveryDraft(purchase: any, field: string, value: string) {
+    const current = getOfflinePropDeliveryDraft(purchase);
+    setOfflinePropDeliveryDrafts((drafts) => ({
+      ...drafts,
+      [purchase.id]: { ...current, [field]: value },
+    }));
+  }
+
+  async function saveOfflinePropDelivery(purchase: any, markDelivered = false) {
+    const draft = getOfflinePropDeliveryDraft(purchase);
+    if (draft.deliveryMethod === "claim_code" && !draft.claimCode.trim()) {
+      return alert("Enter the prop firm claim/delivery code.");
+    }
+    if (draft.deliveryMethod === "credentials" && (!draft.deliveryUsername.trim() || !draft.deliveryPassword.trim())) {
+      return alert("Enter the prop account login/account ID and password.");
+    }
+    setProcessingOfflinePropId(purchase.id);
+    const { error } = await supabase.from("offline_customer_purchases").update({
+      delivery_method: draft.deliveryMethod,
+      delivery_username: draft.deliveryUsername.trim() || null,
+      delivery_password: draft.deliveryPassword || null,
+      delivery_message: draft.deliveryMessage.trim() || null,
+      claim_code: draft.deliveryMethod === "claim_code" ? draft.claimCode.trim() || null : null,
+      claim_url: draft.deliveryMethod === "claim_code" ? draft.claimUrl.trim() || null : null,
+      order_status: markDelivered ? "delivered" : draft.orderStatus,
+    }).eq("id", purchase.id);
+    if (error) {
+      setProcessingOfflinePropId(null);
+      return alert(`Could not save offline prop delivery: ${error.message}`);
+    }
+    await loadUnifiedCustomerWorkspace();
+    setProcessingOfflinePropId(null);
+    alert(markDelivered ? "Offline delivery details saved and order marked delivered." : "Offline prop delivery details saved.");
+  }
+
+  async function updateOfflinePropOrderStatus(purchase: any, status: string) {
+    const labels: Record<string, string> = { pending: "PENDING", processing: "PROCESSING", delivered: "DELIVERED", completed: "COMPLETED", cancelled: "CANCELLED" };
+    if (!window.confirm(`Mark this offline prop order as ${labels[status] || status.toUpperCase()}?`)) return;
+    setProcessingOfflinePropId(purchase.id);
+    const { error } = await supabase.from("offline_customer_purchases").update({ order_status: status }).eq("id", purchase.id);
+    if (error) {
+      setProcessingOfflinePropId(null);
+      return alert(`Could not update offline prop order: ${error.message}`);
+    }
+    await loadUnifiedCustomerWorkspace();
+    setProcessingOfflinePropId(null);
+  }
+
+  function sendOfflinePropWhatsApp(purchase: any, customer: any) {
+    const phone = getClientWhatsAppNumber(customer);
+    if (!phone) return alert("This offline customer has no WhatsApp number saved.");
+    const draft = getOfflinePropDeliveryDraft(purchase);
+    if (draft.deliveryMethod === "claim_code" && !draft.claimCode.trim()) return alert("Enter the claim code first.");
+    const firstName = getClientFirstName(customer);
+    const lines = [`Hello ${firstName} 👋`, "", `Your ${purchase.prop_firm || purchase.product_name || "Prop Firm"} account from Fidelity Traders Hub is ready.`, "", `Prop Firm: ${purchase.prop_firm || purchase.product_name || "Prop Firm"}`];
+    if (draft.deliveryMethod === "claim_code") {
+      lines.push(`Claim Code: ${draft.claimCode}`);
+      if (draft.claimUrl) lines.push(`Claim Link: ${draft.claimUrl}`);
+      lines.push("", "Please keep this code private.");
+    } else if (draft.deliveryMethod === "check_email") {
+      lines.push("", "Your account details were sent to your registered email. Please check Inbox, Spam and Junk folders.");
+    } else if (draft.deliveryMethod === "whatsapp_instruction") {
+      if (draft.deliveryMessage) lines.push("", draft.deliveryMessage);
+    } else {
+      if (draft.deliveryUsername) lines.push(`Login / Account ID: ${draft.deliveryUsername}`);
+      if (draft.deliveryPassword) lines.push(`Password / Access Code: ${draft.deliveryPassword}`);
+    }
+    if (draft.deliveryMessage && draft.deliveryMethod !== "whatsapp_instruction") lines.push("", `Instructions: ${draft.deliveryMessage}`);
+    lines.push("", "Need help? Reply to this WhatsApp message.", "", "Fidelity Traders Hub", "Where Traders Meet Possibilities");
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(lines.join("\n"))}`, "_blank", "noopener,noreferrer");
+  }
+
   // ---------------------------------------------------------
   // PROP FIRM REQUESTS
   // ---------------------------------------------------------
@@ -3647,6 +3786,137 @@ Where Traders Meet Possibilities`;
 
     await loadAnnouncements();
   }
+
+  const renewalRecords = useMemo(() => {
+    const records: any[] = [];
+
+    const getRenewalState = (expiresAt: any) => {
+      if (!expiresAt) return { status: "missing", daysRemaining: null };
+      const expiryTime = new Date(expiresAt).getTime();
+      if (!Number.isFinite(expiryTime)) return { status: "missing", daysRemaining: null };
+
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const expiryDate = new Date(expiryTime);
+      expiryDate.setHours(0, 0, 0, 0);
+      const daysRemaining = Math.ceil((expiryDate.getTime() - today.getTime()) / 86400000);
+
+      if (daysRemaining < 0) return { status: "expired", daysRemaining };
+      if (daysRemaining <= 7) return { status: "due", daysRemaining };
+      return { status: "active", daysRemaining };
+    };
+
+    offlinePurchases
+      .filter((purchase) => purchase.product_type === "tradingview")
+      .forEach((purchase) => {
+        const customer = offlineCustomers.find((item) => item.id === purchase.offline_customer_id);
+        const renewal = getRenewalState(purchase.expires_at);
+        records.push({
+          key: `offline:${purchase.id}`,
+          source: "WhatsApp / Offline",
+          name: customer?.full_name || "Offline customer",
+          phone: customer?.phone || "",
+          email: customer?.email || "",
+          plan: purchase.plan_name || purchase.product_name || "TradingView subscription",
+          startedAt: purchase.started_at,
+          expiresAt: purchase.expires_at,
+          paymentStatus: purchase.payment_status || "Not recorded",
+          orderStatus: purchase.order_status || "Not recorded",
+          followupStatus: purchase.renewal_followup_status || "not_due",
+          ...renewal,
+          customer,
+          customerType: "offline",
+          purchaseId: purchase.id,
+          dateTable: "offline_customer_purchases",
+          dateRecordId: purchase.id,
+        });
+      });
+
+    onlineTradingViewPurchases.forEach((purchase) => {
+      const profile = getClientById(purchase.user_id);
+      const linkedSubscription = tvSubscriptions.find(
+        (subscription) =>
+          subscription.id === purchase.subscription_id ||
+          subscription.purchase_id === purchase.id
+      );
+      const effectiveStartedAt = linkedSubscription?.started_at || null;
+      const effectiveExpiresAt = linkedSubscription?.expires_at || null;
+      const renewal = getRenewalState(effectiveExpiresAt);
+      records.push({
+        key: `website:${purchase.id}`,
+        source: "Website",
+        name: profile ? getClientLabel(profile) : (purchase.customer_name || purchase.customer_email || "Website customer"),
+        phone: profile?.phone || profile?.phone_number || "",
+        email: profile?.email || purchase.customer_email || "",
+        plan: purchase.plan_name || purchase.product_label || "TradingView subscription",
+        startedAt: effectiveStartedAt,
+        expiresAt: effectiveExpiresAt,
+        paymentStatus: purchase.payment_status || "Not recorded",
+        orderStatus: purchase.fulfillment_status || purchase.order_status || "Not recorded",
+        followupStatus: "not_tracked",
+        ...renewal,
+        customer: profile,
+        customerType: "website",
+        purchaseId: purchase.id,
+        dateTable: linkedSubscription ? "tradingview_subscriptions" : null,
+        dateRecordId: linkedSubscription?.id || null,
+        dateEditUnavailableReason: linkedSubscription
+          ? null
+          : "This website purchase has no linked subscription record yet. Activate/fulfil it first before editing dates.",
+      });
+    });
+
+    tvSubscriptions.forEach((subscription) => {
+      const profile = getClientById(subscription.user_id);
+      const renewal = getRenewalState(subscription.expires_at);
+      records.push({
+        key: `assigned:${subscription.id}`,
+        source: "Manually Assigned",
+        name: profile ? getClientLabel(profile) : (subscription.user_id || "Website customer"),
+        phone: profile?.phone || profile?.phone_number || "",
+        email: profile?.email || "",
+        plan: subscription.plan_name || "TradingView subscription",
+        startedAt: subscription.started_at || subscription.created_at,
+        expiresAt: subscription.expires_at,
+        paymentStatus: "N/A",
+        orderStatus: subscription.status || "Not recorded",
+        followupStatus: "not_tracked",
+        ...renewal,
+        customer: profile,
+        customerType: "website",
+        purchaseId: subscription.id,
+        dateTable: "tradingview_subscriptions",
+        dateRecordId: subscription.id,
+      });
+    });
+
+    return records.sort((a, b) => {
+      const aExpiry = a.expiresAt ? new Date(a.expiresAt).getTime() : Number.POSITIVE_INFINITY;
+      const bExpiry = b.expiresAt ? new Date(b.expiresAt).getTime() : Number.POSITIVE_INFINITY;
+      return aExpiry - bExpiry;
+    });
+  }, [offlinePurchases, offlineCustomers, onlineTradingViewPurchases, tvSubscriptions, clientProfiles, privacyMode]);
+
+  const renewalCounts = {
+    all: renewalRecords.length,
+    active: renewalRecords.filter((record) => record.status === "active").length,
+    due: renewalRecords.filter((record) => record.status === "due").length,
+    expired: renewalRecords.filter((record) => record.status === "expired").length,
+    missing: renewalRecords.filter((record) => record.status === "missing").length,
+  };
+
+  const filteredRenewalRecords = renewalRecords.filter((record) => {
+    const query = renewalSearch.trim().toLowerCase();
+    const matchesSearch = !query || [
+      record.name,
+      record.phone,
+      record.email,
+      record.plan,
+      record.source,
+    ].some((value) => String(value || "").toLowerCase().includes(query));
+    const matchesStatus = renewalStatusFilter === "all" || record.status === renewalStatusFilter;
+    return matchesSearch && matchesStatus;
+  });
 
   // ---------------------------------------------------------
   // LOADING
@@ -4873,12 +5143,11 @@ Where Traders Meet Possibilities`;
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
             <h2 className="text-2xl font-bold">
-              Prop Account Deliveries
+              Prop Firm Delivery Centre
             </h2>
 
             <p className="mt-1 text-sm text-slate-400">
-              Process fully paid orders using the client's email, then update
-              the delivery status after the prop firm sends the account.
+              Manage website purchases and WhatsApp / offline purchases from one place. Choose a source filter below to focus on the orders you need.
             </p>
           </div>
 
@@ -4886,20 +5155,19 @@ Where Traders Meet Possibilities`;
             <span className="rounded-full bg-amber-500/10 px-3 py-1 font-semibold text-amber-400">
               {
                 propPurchaseApprovals.filter(
-                  (purchase) =>
-                    purchase.fulfillment_status === "pending_delivery"
-                ).length
+                  (purchase) => purchase.fulfillment_status === "pending_delivery"
+                ).length + offlinePurchases.filter((purchase) => purchase.product_type === "prop_firm" && !["delivered", "completed", "cancelled"].includes(purchase.order_status || "")).length
               }{" "}
-              Pending
+              Pending / Processing
             </span>
 
             <span className="rounded-full bg-emerald-500/10 px-3 py-1 font-semibold text-emerald-400">
               {
                 propPurchaseApprovals.filter(
                   (purchase) => purchase.fulfillment_status === "delivered"
-                ).length
+                ).length + offlinePurchases.filter((purchase) => purchase.product_type === "prop_firm" && ["delivered", "completed"].includes(purchase.order_status || "")).length
               }{" "}
-              Delivered
+              Delivered / Completed
             </span>
 
             <span className="rounded-full bg-red-500/10 px-3 py-1 font-semibold text-red-400">
@@ -4914,7 +5182,21 @@ Where Traders Meet Possibilities`;
           </div>
         </div>
 
-        {propPurchaseApprovals.length === 0 ? (
+        <div className="mt-5 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-800 bg-slate-950/70 p-3">
+          <span className="mr-2 text-xs font-black uppercase tracking-wider text-slate-400">Order source</span>
+          {([
+            ["all", "All Orders"],
+            ["website", "Website Orders"],
+            ["offline", "WhatsApp / Offline Orders"],
+          ] as const).map(([value, label]) => (
+            <button key={value} type="button" onClick={() => setPropDeliverySourceFilter(value)} className={`rounded-xl px-4 py-2 text-sm font-bold transition ${propDeliverySourceFilter === value ? "bg-lime-400 text-slate-950" : "border border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800"}`}>
+              {label}
+            </button>
+          ))}
+          <span className="ml-auto text-xs text-slate-500">{propPurchaseApprovals.length + offlinePurchases.filter((purchase) => purchase.product_type === "prop_firm").length} total orders</span>
+        </div>
+
+        {propDeliverySourceFilter !== "offline" && (propPurchaseApprovals.length === 0 ? (
           <div className="mt-5 rounded-2xl border border-slate-800 bg-slate-900 p-6 text-slate-400">
             No fully paid prop account orders yet.
           </div>
@@ -5139,7 +5421,85 @@ Where Traders Meet Possibilities`;
               );
             })}
           </div>
-        )}
+        ))}
+
+        {propDeliverySourceFilter !== "website" && (() => {
+          const offlinePropOrders = offlinePurchases.filter((purchase) => purchase.product_type === "prop_firm");
+          const pendingOffline = offlinePropOrders.filter((purchase) => !["delivered", "completed", "cancelled"].includes(purchase.order_status || ""));
+          return (
+            <div className="mt-10">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-xl font-bold">WhatsApp / Offline Prop Firm Orders</h3>
+                  <p className="mt-1 text-sm text-slate-400">Offline prop firm purchases from your customer records, managed alongside website deliveries.</p>
+                </div>
+                <div className="flex gap-2 text-xs">
+                  <span className="rounded-full bg-amber-500/10 px-3 py-1 text-amber-300">{pendingOffline.length} Pending / Processing</span>
+                  <span className="rounded-full bg-emerald-500/10 px-3 py-1 text-emerald-300">{offlinePropOrders.filter((p) => ["delivered", "completed"].includes(p.order_status)).length} Delivered / Completed</span>
+                </div>
+              </div>
+              {offlinePropOrders.length === 0 ? (
+                <div className="mt-4 rounded-2xl border border-slate-800 bg-slate-900 p-5 text-sm text-slate-400">No WhatsApp/offline Prop Firm orders recorded yet.</div>
+              ) : (
+                <div className="mt-4 space-y-4">
+                  {offlinePropOrders.map((purchase) => {
+                    const customer = offlineCustomers.find((item) => item.id === purchase.offline_customer_id);
+                    const draft = getOfflinePropDeliveryDraft(purchase);
+                    const busy = processingOfflinePropId === purchase.id;
+                    const delivered = ["delivered", "completed"].includes(purchase.order_status || "");
+                    return (
+                      <div key={`offline-prop-${purchase.id}`} className={`rounded-2xl border bg-slate-900 p-5 ${delivered ? "border-emerald-500/30" : "border-amber-500/30"}`}>
+                        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Customer</p>
+                            <p className="mt-1 font-semibold">{customer?.full_name || "Offline customer"}</p>
+                            <p className="mt-1 text-sm text-slate-300">{displayPhone(customer?.phone)}</p>
+                            <p className="mt-1 break-all text-xs text-slate-400">{customer?.email ? displayEmail(customer.email) : ""}</p>
+                          </div>
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Prop Firm Account</p>
+                            <p className="mt-1 font-bold text-amber-300">{purchase.prop_firm || purchase.product_name || "Prop Firm"}</p>
+                            <p className="mt-1 text-sm text-slate-300">{purchase.account_size ? `Size: ${purchase.account_size}` : ""}{purchase.phase ? ` · ${purchase.phase}` : ""}</p>
+                            <p className="mt-1 text-xs text-slate-400">Order recorded: {purchase.created_at ? new Date(purchase.created_at).toLocaleDateString() : "Date not recorded"}</p>
+                          </div>
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Payment</p>
+                            <p className="mt-1 font-bold">{purchase.currency || "NGN"} {Number(purchase.amount || 0).toLocaleString()}</p>
+                            <p className={`mt-1 text-sm font-semibold capitalize ${purchase.payment_status === "paid" ? "text-emerald-400" : "text-amber-300"}`}>{String(purchase.payment_status || "unknown").replace(/_/g, " ")}</p>
+                            {purchase.payment_reference && <p className="mt-1 break-all text-xs text-slate-500">Ref: {purchase.payment_reference}</p>}
+                          </div>
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Order Status</p>
+                            <span className={`mt-2 inline-block rounded-full px-3 py-1 text-xs font-semibold capitalize ${delivered ? "bg-emerald-500/10 text-emerald-300" : "bg-amber-500/10 text-amber-300"}`}>{String(purchase.order_status || "pending").replace(/_/g, " ")}</span>
+                            <p className="mt-2 text-xs text-slate-500">Offline record · ID: {privacyMode ? maskId(purchase.id) : purchase.id}</p>
+                          </div>
+                        </div>
+                        <div className="mt-5 rounded-2xl border border-blue-500/20 bg-blue-500/5 p-4">
+                          <p className="text-xs font-black uppercase tracking-[.14em] text-blue-300">Delivery details</p>
+                          <div className="mt-3 grid gap-3 md:grid-cols-2">
+                            <select value={draft.deliveryMethod} onChange={(e) => updateOfflinePropDeliveryDraft(purchase, "deliveryMethod", e.target.value)} className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-white">
+                              <option value="credentials">Login credentials</option><option value="claim_code">Claim code</option><option value="check_email">Check registered email</option><option value="whatsapp_instruction">WhatsApp instructions</option>
+                            </select>
+                            {draft.deliveryMethod === "credentials" && <><input value={draft.deliveryUsername} onChange={(e) => updateOfflinePropDeliveryDraft(purchase, "deliveryUsername", e.target.value)} placeholder="Login / account ID" className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-white"/><input type="text" value={draft.deliveryPassword} onChange={(e) => updateOfflinePropDeliveryDraft(purchase, "deliveryPassword", e.target.value)} placeholder="Password / access code" className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-white"/></>}
+                            {draft.deliveryMethod === "claim_code" && <><input value={draft.claimCode} onChange={(e) => updateOfflinePropDeliveryDraft(purchase, "claimCode", e.target.value)} placeholder="Claim / delivery code" className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-white"/><input value={draft.claimUrl} onChange={(e) => updateOfflinePropDeliveryDraft(purchase, "claimUrl", e.target.value)} placeholder="Claim URL (optional)" className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-white"/></>}
+                            <textarea value={draft.deliveryMessage} onChange={(e) => updateOfflinePropDeliveryDraft(purchase, "deliveryMessage", e.target.value)} rows={3} placeholder="Customer instructions (optional)" className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-white md:col-span-2"/>
+                            <label className="text-xs font-bold text-slate-300">Order status<select value={draft.orderStatus} onChange={(e) => updateOfflinePropDeliveryDraft(purchase, "orderStatus", e.target.value)} className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-white"><option value="pending">Pending</option><option value="processing">Processing</option><option value="delivered">Delivered</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></label>
+                          </div>
+                          <div className="mt-4 flex flex-wrap gap-2">
+                            <button type="button" disabled={busy} onClick={() => saveOfflinePropDelivery(purchase)} className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{busy ? "Saving..." : "Save Delivery & Status"}</button>
+                            <button type="button" onClick={() => sendOfflinePropWhatsApp(purchase, customer)} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-black text-white">Open WhatsApp Message</button>
+                            {!delivered && <button type="button" disabled={busy} onClick={() => saveOfflinePropDelivery(purchase, true)} className="rounded-xl bg-lime-400 px-4 py-2.5 text-sm font-black text-slate-950 disabled:opacity-50">Save & Mark Delivered</button>}
+                          </div>
+                          {purchase.payment_status !== "paid" && <p className="mt-3 text-xs text-amber-300">Payment is not marked as fully paid. Confirm payment before delivering the account.</p>}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </section>
       {/* PROP FIRM REQUESTS */}
 
@@ -6461,6 +6821,216 @@ Where Traders Meet Possibilities`;
               ? "Assigning..."
               : "Assign TradingView Plan"}
           </button>
+        </div>
+      </section>
+
+      {/* TRADINGVIEW RENEWAL CENTRE */}
+      <section className={`mt-8 ${activeAdminSection === "tradingview" ? "block" : "hidden"}`}>
+        <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-2xl font-bold">TradingView Renewal Centre</h2>
+              <p className="mt-1 text-sm text-slate-400">
+                Track website purchases, WhatsApp purchases and manually assigned plans in one place.
+              </p>
+            </div>
+            <span className="rounded-full bg-purple-500/10 px-3 py-1 text-sm font-semibold text-purple-300">
+              {renewalCounts.all} Records
+            </span>
+          </div>
+
+          <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
+            {[
+              { key: "all", label: "All records", value: renewalCounts.all, tone: "text-white" },
+              { key: "active", label: "Active", value: renewalCounts.active, tone: "text-emerald-400" },
+              { key: "due", label: "Due within 7 days", value: renewalCounts.due, tone: "text-amber-300" },
+              { key: "expired", label: "Expired", value: renewalCounts.expired, tone: "text-red-400" },
+              { key: "missing", label: "Missing expiry", value: renewalCounts.missing, tone: "text-slate-300" },
+            ].map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setRenewalStatusFilter(item.key)}
+                className={`rounded-xl border p-3 text-left transition ${
+                  renewalStatusFilter === item.key
+                    ? "border-lime-400 bg-lime-400/10"
+                    : "border-slate-800 bg-slate-950 hover:border-slate-600"
+                }`}
+              >
+                <p className="text-xs text-slate-400">{item.label}</p>
+                <p className={`mt-1 text-2xl font-black ${item.tone}`}>{item.value}</p>
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+            <input
+              type="search"
+              value={renewalSearch}
+              onChange={(event) => setRenewalSearch(event.target.value)}
+              placeholder="Search customer, phone, email or plan..."
+              className="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white outline-none focus:border-lime-400"
+            />
+            <select
+              value={renewalStatusFilter}
+              onChange={(event) => setRenewalStatusFilter(event.target.value)}
+              className="rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white"
+            >
+              <option value="all">All renewal statuses</option>
+              <option value="active">Active</option>
+              <option value="due">Due within 7 days</option>
+              <option value="expired">Expired</option>
+              <option value="missing">Missing expiry date</option>
+            </select>
+          </div>
+
+          <div className="mt-5 space-y-3">
+            {filteredRenewalRecords.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-700 p-8 text-center text-sm text-slate-400">
+                No TradingView renewal records match this search.
+              </div>
+            ) : (
+              filteredRenewalRecords.map((record) => (
+                <article key={record.key} className="rounded-xl border border-slate-800 bg-slate-950 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-bold text-white">{record.name}</h3>
+                        <span className="rounded-full bg-slate-800 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-300">
+                          {record.source}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-sm text-slate-300">{record.plan}</p>
+                      <p className="mt-1 break-all text-xs text-slate-500">
+                        {[record.phone, record.email].filter(Boolean).join(" · ") || "No contact details recorded"}
+                      </p>
+                    </div>
+                    <span className={`rounded-full px-3 py-1 text-xs font-bold ${
+                      record.status === "active" ? "bg-emerald-500/10 text-emerald-400" :
+                      record.status === "due" ? "bg-amber-500/10 text-amber-300" :
+                      record.status === "expired" ? "bg-red-500/10 text-red-400" :
+                      "bg-slate-800 text-slate-300"
+                    }`}>
+                      {record.status === "active" ? `${record.daysRemaining} days remaining` :
+                       record.status === "due" ? (record.daysRemaining === 0 ? "Expires today" : `${record.daysRemaining} days remaining`) :
+                       record.status === "expired" ? `Expired ${Math.abs(record.daysRemaining)} days ago` :
+                       "Expiry not recorded"}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 grid gap-2 text-xs text-slate-400 sm:grid-cols-2 lg:grid-cols-4">
+                    <p>Started: <span className="text-slate-200">{record.startedAt ? new Date(record.startedAt).toLocaleDateString() : "Not recorded"}</span></p>
+                    <p>Expires: <span className="text-slate-200">{record.expiresAt && record.status !== "missing" ? new Date(record.expiresAt).toLocaleDateString() : "Not recorded"}</span></p>
+                    <p>Payment: <span className="text-slate-200">{String(record.paymentStatus).replaceAll("_", " ")}</span></p>
+                    <p>Order / plan: <span className="text-slate-200">{String(record.orderStatus).replaceAll("_", " ")}</span></p>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {record.dateTable && record.dateRecordId ? (
+                      <button
+                        type="button"
+                        onClick={() => openRenewalDateEditor(record)}
+                        className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:opacity-90"
+                      >
+                        Edit dates
+                      </button>
+                    ) : (
+                      <span className="text-xs text-amber-300">
+                        {record.dateEditUnavailableReason || "Dates cannot be edited for this record yet."}
+                      </span>
+                    )}
+                    {record.customerType === "offline" && (
+                      <select
+                        value={record.followupStatus}
+                        onChange={(event) => updateOfflineRenewalStatus(record.purchaseId, event.target.value)}
+                        className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white"
+                      >
+                        <option value="not_due">Follow-up: Not due</option>
+                        <option value="due">Follow-up: Due</option>
+                        <option value="contacted">Follow-up: Contacted</option>
+                        <option value="renewed">Follow-up: Renewed</option>
+                        <option value="declined">Follow-up: Declined</option>
+                      </select>
+                    )}
+                    {record.customerType === "website" && record.customer && (
+                      <button
+                        type="button"
+                        onClick={() => openClientWhatsApp(record.customer)}
+                        className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-500"
+                      >
+                        Follow up on WhatsApp
+                      </button>
+                    )}
+                    {record.customerType === "offline" && record.customer && (
+                      <button
+                        type="button"
+                        onClick={() => openOfflineWhatsApp(record.customer)}
+                        className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-500"
+                      >
+                        Follow up on WhatsApp
+                      </button>
+                    )}
+                    {record.customerType === "website" && !record.customer && (
+                      <span className="text-xs text-amber-300">Customer profile unavailable — add a customer phone number to enable WhatsApp follow-up.</span>
+                    )}
+                    {record.customerType === "offline" && !record.customer && (
+                      <span className="text-xs text-amber-300">Offline customer record unavailable.</span>
+                    )}
+                    {record.customerType === "website" && (
+                      <span className="text-xs text-slate-500">Follow-up status is not stored for this source yet.</span>
+                    )}
+                  </div>
+
+                  {renewalDateEditor?.key === record.key && (
+                    <div className="mt-4 rounded-xl border border-blue-500/30 bg-slate-900 p-4">
+                      <h4 className="font-semibold text-white">Edit subscription dates</h4>
+                      <p className="mt-1 text-xs text-slate-400">
+                        Enter the actual activation date. All TradingView plans use a 30-day period; expiry must be later than activation.
+                      </p>
+                      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                        <label className="text-xs text-slate-300">
+                          Activation date
+                          <input
+                            type="date"
+                            value={renewalDateEditor?.startedAt ?? ""}
+                            onChange={(event) => setRenewalDateEditor((current) => current ? { ...current, startedAt: event.target.value } : current)}
+                            className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                          />
+                        </label>
+                        <label className="text-xs text-slate-300">
+                          Expiry date
+                          <input
+                            type="date"
+                            value={renewalDateEditor?.expiresAt ?? ""}
+                            onChange={(event) => setRenewalDateEditor((current) => current ? { ...current, expiresAt: event.target.value } : current)}
+                            className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                          />
+                        </label>
+                      </div>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={saveRenewalDates}
+                          disabled={savingRenewalDates}
+                          className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
+                        >
+                          {savingRenewalDates ? "Saving..." : "Save dates"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setRenewalDateEditor(null)}
+                          disabled={savingRenewalDates}
+                          className="rounded-lg border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 disabled:opacity-50"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </article>
+              ))
+            )}
+          </div>
         </div>
       </section>
 
