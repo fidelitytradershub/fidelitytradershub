@@ -85,17 +85,17 @@ export default function FthAiAssistantPage() {
     } else if (productType === "prop") {
       const readyToBuy = /(ready to buy|want to buy|how (do i|can i) (pay|purchase)|make payment|payment method|checkout|buy now)/.test(lower);
       response = readyToBuy
-        ? "Great! Once you've chosen the exact prop-firm account you want, our team will send you the link to that account on the FTH website. Click the link, review the account details and complete your payment securely on the website. Which firm, programme and account size would you like?"
+        ? "Great! Once you've chosen the exact prop-firm account you want, please sign in to FTH, open the Marketplace, select the account you want and complete checkout on the website. Which firm, programme and account size would you like?"
         : "Hello! Thanks for your interest in FTH prop-firm offers. We can help you choose from the firms, programmes and account sizes currently listed on our Marketplace. Which firm or account size are you interested in?";
     } else if (productType === "general") {
-      response = "Hello! Thanks for contacting Fidelity Traders Hub. We currently assist with enquiries about our listed TradingView subscriptions and selected prop-firm offers. What would you like to know?";
+      response = "Hello! Welcome to Fidelity Traders Hub. We offer TradingView subscriptions, selected prop-firm accounts, Trade Journal Pro and Pay Small Small on eligible products. Which product are you interested in?";
     } else {
       const requestedTier = lower.match(/\b(essential|plus|premium)\b/)?.[1];
       if (requestedTier) {
         const tierLabel = requestedTier.charAt(0).toUpperCase() + requestedTier.slice(1);
         response = `Thanks for your interest in TradingView ${tierLabel}! You can view the current ${tierLabel} subscription options, access types and listed prices on our Marketplace: https://www.fidelitytradershub.com/marketplace. If you’re ready to proceed, let us know which available access option you prefer and our team will guide you through checkout.`;
       } else {
-        response = "Hello! Thanks for contacting Fidelity Traders Hub about TradingView. We can help you compare the available subscription tiers, access types and durations. Which plan are you interested in: Essential, Plus or Premium? I’ll confirm the current price and availability before quoting.";
+        response = "Hello! Thanks for contacting Fidelity Traders Hub about TradingView. We can help you compare the available subscription tiers, access types and durations. Which plan are you interested in: Essential or Premium? I’ll confirm the current price and availability before quoting.";
       }
     }
     setReply(response);
