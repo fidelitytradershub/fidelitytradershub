@@ -87,6 +87,8 @@ export default function FthAiAssistantPage() {
       response = readyToBuy
         ? "Great! Once you've chosen the exact prop-firm account you want, our team will send you the link to that account on the FTH website. Click the link, review the account details and complete your payment securely on the website. Which firm, programme and account size would you like?"
         : "Hello! Thanks for your interest in FTH prop-firm offers. We can help you choose from the firms, programmes and account sizes currently listed on our Marketplace. Which firm or account size are you interested in?";
+    } else if (productType === "general") {
+      response = "Hello! Thanks for contacting Fidelity Traders Hub. We currently assist with enquiries about our listed TradingView subscriptions and selected prop-firm offers. What would you like to know?";
     } else {
       const requestedTier = lower.match(/\b(essential|plus|premium)\b/)?.[1];
       if (requestedTier) {
