@@ -243,7 +243,7 @@ async function buildPropAccountSizeReply(supabase: any, customerMessage: string)
 
 Please open the FTH Marketplace at https://www.fidelitytradershub.com/marketplace and select this account after signing in.
 
-If you already have an FTH account, sign in and open the link above. If you are new to FTH, register here first: https://www.fidelitytradershub.com/register, then sign in and open the same listing link.${firmInfoBlock}`;
+If you are new to FTH, register first at https://www.fidelitytradershub.com/sign-up. You will also need to register with the prop-firm company using the email address intended for the account. Our team will continue processing after your FTH order is placed and payment is verified.${firmInfoBlock}`;
   }
 
   if (selected.length > 1) {
@@ -273,7 +273,7 @@ Please include the account size or programme phase so I can identify the exact l
     }
 
     const lines = offers.map(formatOffer);
-    return `Yes. These are the active FTH listings I found for a ${formatMoney("USD", requestedSize)} account:\n\n${lines.join("\n")}\n\nWhich firm and programme would you like? Reply with the firm and programme name, then select the matching offer from the FTH Marketplace after signing in.\n\nIf you haven't created an FTH customer account yet, register first: https://www.fidelitytradershub.com/register. After registration and sign-in, open the selected listing link to continue to checkout.`;
+    return `Yes. These are the active FTH listings I found for a ${formatMoney("USD", requestedSize)} account:\n\n${lines.join("\n")}\n\nWhich firm and programme would you like? Reply with the firm and programme name, then select the matching offer from the FTH Marketplace after signing in.\n\nIf you are new to FTH, register first at https://www.fidelitytradershub.com/sign-up. Then sign in, open https://www.fidelitytradershub.com/marketplace, select the chosen account and complete checkout.`;
   }
 
 
