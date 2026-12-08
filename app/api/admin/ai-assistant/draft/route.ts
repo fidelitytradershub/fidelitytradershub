@@ -338,7 +338,7 @@ export async function POST(request: NextRequest) {
     if (customerMessage.length > 5000) {
       return NextResponse.json({ error: "Please keep the customer message under 5,000 characters." }, { status: 400 });
     }
-    if (!["tradingview", "prop"].includes(productType)) {
+    if (!["tradingview", "prop", "general"].includes(productType)) {
       return NextResponse.json({ error: "Select TradingView or Prop Firm first." }, { status: 400 });
     }
 
@@ -349,7 +349,9 @@ export async function POST(request: NextRequest) {
 
     let productContext: string;
     try {
-      productContext = await loadLiveCatalogue(supabase, productType);
+      productContext = productType === "general"
+        ? "GENERAL FTH ENQUIRY: Answer using the approved FTH knowledge base. Do not quote current prices, claim availability, or describe product-specific terms without a live product catalogue lookup."
+        : await loadLiveCatalogue(supabase, productType);
     } catch (catalogueError) {
       console.error("FTH live catalogue error:", catalogueError);
       return NextResponse.json({
