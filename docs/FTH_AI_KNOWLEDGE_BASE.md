@@ -19,7 +19,7 @@ The assistant should handle these product categories:
 1. TradingView subscriptions.
 2. Prop Firm offers.
 
-Trade Journal is out of scope for the current launch and must not be promoted or quoted unless an administrator adds it back.
+Trade Journal Pro is a product FTH sells. Use the live Marketplace listing for current price and availability.
 
 ### TradingView
 
