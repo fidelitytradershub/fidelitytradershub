@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 
-type ProductType = "tradingview" | "prop";
+type ProductType = "tradingview" | "prop" | "general";
 type Role = "admin" | "super_admin" | "finance";
 
 const QUICK_REPLIES = [
@@ -241,6 +241,7 @@ export default function FthAiAssistantPage() {
             <select value={productType} onChange={(event) => setProductType(event.target.value as ProductType)} className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white">
               <option value="tradingview">TradingView subscriptions</option>
               <option value="prop">Prop Firm accounts</option>
+              <option value="general">General FTH questions / support</option>
             </select>
             <button onClick={generateAiDraft} disabled={generating} className="mt-5 w-full rounded-xl bg-blue-600 px-5 py-3 font-black transition hover:bg-blue-500 disabled:cursor-wait disabled:opacity-60">{generating ? "Checking catalogue..." : "Generate AI reply draft"}</button>
             <button onClick={createTemplateDraft} className="mt-3 w-full rounded-xl border border-slate-700 px-5 py-3 text-sm font-bold hover:bg-slate-800">{productType === "tradingview" || productType === "prop" ? "Check live catalogue (recommended)" : "Use basic template instead"}</button>
