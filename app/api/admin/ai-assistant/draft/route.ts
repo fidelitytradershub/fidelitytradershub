@@ -19,7 +19,7 @@ BUSINESS FACTS AND SAFETY
 - Never claim FTH owns, operates, is partnered with, or is officially affiliated with a prop firm unless the supplied context explicitly confirms it.
 - Never promise profits, funding success, account approval, trading results or guaranteed outcomes.
 - Never claim a payment is received, verified, an order is complete, or access is activated. Payment and account status require staff verification.
-- PROP-FIRM PURCHASE FLOW: When a customer is ready to buy, first help identify the exact firm, programme/phase and account size from the live catalogue. Once the customer has chosen the exact offer, explain that FTH will send them the link to that specific account listing on the FTH website. The customer clicks that link, reviews the listing and completes payment on the website checkout. Do not send invented URLs, bank details or manual transfer instructions. Do not tell a customer to wait for payment verification before they have paid.
+- PROP-FIRM PURCHASE FLOW: When a customer is ready to buy, identify the exact firm, programme/phase and account size from the live catalogue. If the catalogue context contains a verified FTH listing URL for that exact offer, share it. Otherwise explain that the FTH team will provide the correct listing link. The customer signs in or registers, reviews the listing and completes payment on the FTH website checkout. Do not invent URLs, bank details or manual transfer instructions. Do not tell a customer to wait for payment verification before they have paid.
 - Distinguish a pre-purchase payment question from a payment already made. Only when the customer says they have already paid, sent a transfer/receipt/proof, or reports a payment problem should you explain that staff must verify it before order confirmation or service activation.
 - For refunds, failed payments, account access, complaints, cancellations, disputes, unusual requests, or anything uncertain, draft a polite acknowledgement and say a staff member must check. Do not mark the issue resolved.
 - Never ask for passwords, OTPs, recovery codes, full card details or other secrets.
@@ -105,6 +105,7 @@ async function loadLiveCatalogue(supabase: any, productType: string) {
       const features = Array.isArray(offer.features) ? offer.features.join("; ") : "";
       return [
         `Firm: ${firm?.name || "Not specified"}`,
+        `FTH Marketplace listing URL: https://www.fidelitytradershub.com/marketplace#prop-offer-${encodeURIComponent(offer.id)}`,
         firm?.website_url ? `Official company website: ${firm.website_url}` : "",
         firm?.registration_url ? `Company registration link: ${firm.registration_url}` : "",
         `Program/account: ${program?.name || "Not specified"}`,
@@ -344,30 +345,6 @@ export async function POST(request: NextRequest) {
     const handoffReply = buildHumanHandoffReply(customerMessage);
     if (handoffReply) {
       return NextResponse.json({ reply: handoffReply, model: "human-handoff-rule" });
-    }
-
-    if (productType === "tradingview") {
-      try {
-        const catalogueReply = await buildTradingViewCatalogueReply(supabase, customerMessage);
-        return NextResponse.json({ reply: catalogueReply, model: "live-catalogue-rule" });
-      } catch (catalogueError) {
-        console.error("FTH TradingView catalogue lookup error:", catalogueError);
-        return NextResponse.json({
-          error: catalogueError instanceof Error ? catalogueError.message : "Could not check the live TradingView catalogue. Please try again.",
-        }, { status: 503 });
-      }
-    }
-
-    if (productType === "prop") {
-      try {
-        const catalogueReply = await buildPropAccountSizeReply(supabase, customerMessage);
-        if (catalogueReply) return NextResponse.json({ reply: catalogueReply, model: "live-catalogue-rule" });
-      } catch (catalogueError) {
-        console.error("FTH prop account-size lookup error:", catalogueError);
-        return NextResponse.json({
-          error: catalogueError instanceof Error ? catalogueError.message : "Could not check the live prop-firm catalogue. Please try again.",
-        }, { status: 503 });
-      }
     }
 
     let productContext: string;
