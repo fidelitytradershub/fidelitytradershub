@@ -12,7 +12,7 @@
 - Restricts the page and API to signed-in `admin`, `super_admin` and `finance` users.
 - Generates editable AI reply drafts through the server-side OpenAI API when configured.
 - Keeps the provider key on the server; the browser sends only the signed-in user's Supabase access token.
-- Supports TradingView, Prop Firm and General FTH enquiry categories.
+- Supports TradingView, Prop Firm and General FTH enquiry categories, with a guided product-identification opening.
 - Uses the expanded approved FAQ knowledge base together with live Marketplace catalogue data when generating normal AI drafts.
 - Applies deterministic human-handover rules before AI generation for payment, refund, complaint, access and other sensitive requests.
 - Keeps every generated reply editable and subject to staff review.
@@ -38,9 +38,9 @@ AI provider usage may incur charges. ChatGPT subscription does not include API c
 - The AI endpoint must be tested in the deployed preview with an authorised account before merge.
 
 ## Training work completed in this branch
-- Added a practical FAQ bank covering FTH identity, TradingView plans and access types, prop-firm offers and rules, purchase steps, discounts, Pay Small Small, payment questions, delivery, renewals, account problems, refunds, Trade Journal scope and human handover.
+- Updated the approved FAQ bank to version 1.3 with the guided welcome/product-selection flow, corrected TradingView access explanations, prop-firm account sourcing and checkout steps, discount negotiation, warm payment acknowledgements, delivery estimates, Trade Journal Pro and mentor recommendations.
 - Added a reply-construction checklist so the assistant checks the customer's intent, catalogue evidence, safety rules and next step before drafting.
-- Added a General FTH questions/support category so staff are not forced to classify every enquiry as TradingView or Prop Firm.
+- Added a General FTH questions/support category so staff are not forced to classify every enquiry as TradingView or Prop Firm. The general welcome now names TradingView, prop-firm accounts, Trade Journal Pro and Pay Small Small on eligible products.
 - Updated the draft endpoint so normal product enquiries use the trained AI prompt and live catalogue context instead of bypassing the AI with fixed product replies. Mandatory handover rules still run first.
 
 ## Next implementation stages
@@ -60,3 +60,16 @@ npm run build
 ```
 
 Then sign in with an authorised FTH admin and open `/admin/ai-assistant`. Confirm both desktop and mobile navigation. Test the API with and without `OPENAI_API_KEY`. Do not merge or deploy until build and admin regression checks pass.
+
+
+## Latest owner-approved sales-flow corrections
+- The assistant opens warmly, welcomes the customer to Fidelity Traders Hub and asks which product they need before launching into product-specific questions.
+- TradingView options include Essential and Premium, each with Individual and Co-Sponsor/Shared where listed. Individual is for one user; Co-Sponsor/Shared pairs two customers who each pay half. Prices remain live-catalogue driven.
+- Existing TradingView users are told that FTH creates a new account and transfers available setup details such as layouts, watchlists and chart patterns; the assistant must not request passwords or promise unsupported transfers.
+- Prop-firm purchase guidance sends customers to FTH sign-up and Marketplace checkout; the assistant no longer constructs guessed individual listing URLs. Customers also register with the relevant prop-firm company using the email intended for the account.
+- The assistant explains that many listed prop accounts originate from account holders who won them and later choose to sell, without claiming that this is true for every offer.
+- Discount requests ask for the customer's comfortable amount and go to an authorised administrator. No internal discount floor is disclosed.
+- Payment evidence receives a warm acknowledgement and is sent for verification; no payment is confirmed by the assistant.
+- Delivery estimates are variable (some orders may take around 48 hours and others up to a week) and must be checked for the specific offer; they are not guaranteed.
+- Trade Journal Pro is confirmed as a product FTH sells. Forex training is not offered; a mentor recommendation may be offered on request.
+- Requests for a female team member are recorded and passed to the team without promising availability.
