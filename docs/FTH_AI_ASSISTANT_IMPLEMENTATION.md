@@ -5,13 +5,17 @@
 - `app/admin/page.tsx`: desktop and mobile navigation links to the Reply Studio.
 - `app/api/admin/ai-assistant/draft/route.ts`: server-side AI draft endpoint.
 - `docs/FTH_AI_ASSISTANT_SPEC.md`: product, safety and integration requirements.
+- `docs/FTH_AI_KNOWLEDGE_BASE.md`: approved FTH business facts, customer FAQ examples, response guidance and escalation rules.
 
 ## Current behaviour
 - Uses the existing Supabase authentication and profile role model.
 - Restricts the page and API to signed-in `admin`, `super_admin` and `finance` users.
 - Generates editable AI reply drafts through the server-side OpenAI API when configured.
 - Keeps the provider key on the server; the browser sends only the signed-in user's Supabase access token.
-- Provides a basic template fallback and starter quick replies.
+- Supports TradingView, Prop Firm and General FTH enquiry categories.
+- Uses the expanded approved FAQ knowledge base together with live Marketplace catalogue data when generating normal AI drafts.
+- Applies deterministic human-handover rules before AI generation for payment, refund, complaint, access and other sensitive requests.
+- Keeps every generated reply editable and subject to staff review.
 - Payment verification, refunds, complaints, account access and uncertain requests must be handled by a human.
 - Every AI response remains a draft. Nothing is automatically sent.
 
@@ -29,9 +33,15 @@ AI provider usage may incur charges. ChatGPT subscription does not include API c
 - It does not read or write WhatsApp messages.
 - It does not store customer conversations or drafts.
 - It does not send messages or auto-reply.
-- Product prices in the starter UI are reference values and must be checked against the live FTH catalogue before customer use.
+- Current TradingView and Prop Firm prices are read from the live Marketplace catalogue at draft-generation time; the knowledge base does not hardcode changing prices.
 - No existing WhatsApp number, Meta account, API token, webhook or production environment has been changed.
 - The AI endpoint must be tested in the deployed preview with an authorised account before merge.
+
+## Training work completed in this branch
+- Added a practical FAQ bank covering FTH identity, TradingView plans and access types, prop-firm offers and rules, purchase steps, discounts, Pay Small Small, payment questions, delivery, renewals, account problems, refunds, Trade Journal scope and human handover.
+- Added a reply-construction checklist so the assistant checks the customer's intent, catalogue evidence, safety rules and next step before drafting.
+- Added a General FTH questions/support category so staff are not forced to classify every enquiry as TradingView or Prop Firm.
+- Updated the draft endpoint so normal product enquiries use the trained AI prompt and live catalogue context instead of bypassing the AI with fixed product replies. Mandatory handover rules still run first.
 
 ## Next implementation stages
 1. Run lint/build and verify the PR preview with an authorised FTH admin.
