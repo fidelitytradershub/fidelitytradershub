@@ -3991,6 +3991,13 @@ Where Traders Meet Possibilities`;
               Admin workspace
             </p>
 
+            <a
+              href="/admin/orders"
+              className="mb-3 flex w-full items-center gap-3 rounded-xl border border-blue-500/40 bg-blue-500/10 px-4 py-3 text-sm font-black text-blue-200 transition hover:bg-blue-500/20"
+            >
+              <span className="w-5 text-center" aria-hidden="true">▤</span>
+              <span>Orders &amp; Sales</span>
+            </a>
             <nav className="mt-3 space-y-1.5 text-sm">
               {[
                 ["announcements", "⌂", "Overview"],
