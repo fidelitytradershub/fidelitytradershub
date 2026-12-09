@@ -87,8 +87,8 @@ export default function AdminOrdersPage() {
       }
 
       const [tvResult, propResult, requestResult, depositsResult, customersResult] = await Promise.all([
-        supabase.from("tradingview_purchases").select("*").is("archived_at", null).order("created_at", { ascending: false }).limit(1000),
-        supabase.from("prop_offer_purchases").select("*").is("archived_at", null).order("created_at", { ascending: false }).limit(1000),
+        supabase.from("tradingview_purchases").select("*, tradingview_plans!tradingview_purchases_plan_id_fkey(name, duration_days, access_type)").is("archived_at", null).order("created_at", { ascending: false }).limit(1000),
+        supabase.from("prop_offer_purchases").select("*, prop_offers!prop_offer_purchases_offer_id_fkey(account_size, prop_programs!prop_offers_program_id_fkey(name, phase, prop_firms!prop_programs_prop_firm_id_fkey(name)))").is("archived_at", null).order("created_at", { ascending: false }).limit(1000),
         supabase.from("prop_firm_requests").select("*").is("archived_at", null).order("created_at", { ascending: false }).limit(1000),
         supabase.from("deposits").select("*").is("archived_at", null).order("submitted_at", { ascending: false }).limit(500),
         supabase.rpc("get_admin_customers"),
