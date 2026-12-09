@@ -585,7 +585,8 @@ export default function DashboardPage() {
           tradingViewPurchaseError
         );
       } else {
-        setLatestTradingViewPurchase(tradingViewPurchaseData);
+        // The query returns an array; the dashboard displays the newest purchase.
+        setLatestTradingViewPurchase(tradingViewPurchaseData?.[0] ?? null);
       }
 
       // Trade Journal
@@ -1370,10 +1371,20 @@ export default function DashboardPage() {
 
   const dashboardTradingViewName =
     tradingViewPlan?.plan_name ||
-    (Array.isArray(latestTradingViewPurchase)
-      ? latestTradingViewPurchase[0]?.tradingview_plans?.name
+    (Array.isArray(latestTradingViewPurchase?.tradingview_plans)
+      ? latestTradingViewPurchase.tradingview_plans[0]?.name
       : latestTradingViewPurchase?.tradingview_plans?.name) ||
     "No active plan";
+
+  const latestTradingViewStatus = String(
+    latestTradingViewPurchase?.status || ""
+  ).toLowerCase();
+
+  const tradingViewPaymentUnderReview =
+    latestTradingViewStatus === "payment_under_review";
+
+  const tradingViewPendingDelivery =
+    latestTradingViewStatus === "pending_delivery";
 
   return (
     <main className="fth-client-dashboard fth-unified-board min-h-screen text-white">
@@ -1642,7 +1653,11 @@ export default function DashboardPage() {
                           </p>
                           <p className="text-xs text-slate-400">days remaining</p>
                         </>
-                      ) : latestTradingViewPurchase?.status === "pending_delivery" ? (
+                      ) : tradingViewPaymentUnderReview ? (
+                        <p className="mt-5 text-sm font-bold text-amber-400">
+                          Payment submitted · Awaiting verification
+                        </p>
+                      ) : tradingViewPendingDelivery ? (
                         <p className="mt-5 text-sm font-bold text-amber-400">
                           Fully paid · Pending delivery
                         </p>
@@ -2272,7 +2287,7 @@ export default function DashboardPage() {
       )}
 
       {!tradingViewPlan &&
-        latestTradingViewPurchase?.status === "pending_delivery" && (
+        (tradingViewPaymentUnderReview || tradingViewPendingDelivery) && (
           <section id="tradingview-details" className="mt-10">
             <h2 className="text-2xl font-bold">
               My TradingView Subscription
@@ -2290,20 +2305,24 @@ export default function DashboardPage() {
                     )}
                   </p>
                   <p className="mt-2 text-sm text-slate-400">
-                    Payment complete — Fidelity Traders Hub is preparing your login details.
+                    {tradingViewPaymentUnderReview
+                      ? "Your payment has been submitted and is awaiting admin verification. Your subscription will move to delivery after approval."
+                      : "Payment complete — Fidelity Traders Hub is preparing your login details."}
                   </p>
                 </div>
                 <span className="rounded-full bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-300">
-                  PENDING DELIVERY
+                  {tradingViewPaymentUnderReview
+                    ? "PAYMENT UNDER REVIEW"
+                    : "PENDING DELIVERY"}
                 </span>
               </div>
 
               <div className="mt-5 grid gap-4 sm:grid-cols-3">
                 <div className="rounded-xl border border-slate-800 bg-slate-950 p-4">
-                  <p className="text-xs text-slate-500">Amount Paid</p>
+                  <p className="text-xs text-slate-500">Order Total</p>
                   <p className="mt-1 font-semibold text-emerald-300">
                     {latestTradingViewPurchase.currency || "NGN"}{" "}
-                    {Number(latestTradingViewPurchase.amount_paid || 0).toLocaleString()}
+                    {Number(latestTradingViewPurchase.total_price || 0).toLocaleString()}
                   </p>
                 </div>
                 <div className="rounded-xl border border-slate-800 bg-slate-950 p-4">
@@ -2315,9 +2334,11 @@ export default function DashboardPage() {
                   </p>
                 </div>
                 <div className="rounded-xl border border-slate-800 bg-slate-950 p-4">
-                  <p className="text-xs text-slate-500">Delivery</p>
+                  <p className="text-xs text-slate-500">Current Status</p>
                   <p className="mt-1 font-semibold text-amber-300">
-                    Awaiting Admin Activation
+                    {tradingViewPaymentUnderReview
+                      ? "Awaiting payment verification"
+                      : "Awaiting admin activation"}
                   </p>
                 </div>
               </div>
