@@ -37,6 +37,9 @@ export default function DashboardPage() {
   const [walletBalance, setWalletBalance] = useState(0);
   const [walletId, setWalletId] = useState("");
 
+  // Promotional welcome credit is separate from the withdrawable wallet.
+  const [welcomeCreditBalance, setWelcomeCreditBalance] = useState(0);
+
   const [depositAmount, setDepositAmount] = useState("");
 
   // Withdrawals
@@ -449,6 +452,26 @@ export default function DashboardPage() {
 
         setWalletId(
           walletData?.wallet_id ?? ""
+        );
+      }
+
+      // Welcome Credit — read-only customer balance.
+      // This balance is promotional and must never be added to walletBalance.
+      const {
+        data: welcomeCreditData,
+        error: welcomeCreditError,
+      } = await supabase
+        .from("welcome_credit_accounts")
+        .select("balance")
+        .eq("user_id", sessionUser.id)
+        .maybeSingle();
+
+      if (welcomeCreditError) {
+        console.error("Welcome Credit loading error:", welcomeCreditError);
+        setWelcomeCreditBalance(0);
+      } else {
+        setWelcomeCreditBalance(
+          Number(welcomeCreditData?.balance ?? 0)
         );
       }
 
@@ -1620,6 +1643,23 @@ export default function DashboardPage() {
                     <p className="mt-2 break-words text-3xl font-black tracking-tight sm:text-4xl 2xl:text-5xl">
                       ₦{Number(walletBalance).toLocaleString()}
                     </p>
+
+                    {/* NON-WITHDRAWABLE WELCOME CREDIT */}
+                    <div className="mt-5 rounded-2xl border border-[#b7ff00]/20 bg-[#b7ff00]/5 p-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <p className="text-sm font-bold text-[#b7ff00]">
+                            Welcome Credit
+                          </p>
+                          <p className="mt-1 text-xs text-slate-400">
+                            Promotional credit · Not withdrawable
+                          </p>
+                        </div>
+                        <p className="text-xl font-black text-[#b7ff00]">
+                          ₦{Number(welcomeCreditBalance).toLocaleString()}
+                        </p>
+                      </div>
+                    </div>
 
                     <div className="mt-7 flex flex-wrap gap-3">
                       <a
