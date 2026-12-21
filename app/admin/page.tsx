@@ -13,6 +13,9 @@ export default function AdminPage() {
   const [reportView, setReportView] = useState<"overview" | "weekly" | "monthly" | "yearly">("overview");
   const [reportYear, setReportYear] = useState(new Date().getFullYear());
   const [reportMonth, setReportMonth] = useState(new Date().getMonth());
+  const [buyerSearch, setBuyerSearch] = useState("");
+  const [buyerSourceFilter, setBuyerSourceFilter] = useState<"all" | "website" | "offline">("all");
+  const [buyerServiceFilter, setBuyerServiceFilter] = useState("All");
   const [privacyMode, setPrivacyMode] = useState(false);
   const [showProfitFigures, setShowProfitFigures] = useState(false);
   const [profitCostDrafts, setProfitCostDrafts] = useState<Record<string, string>>({});
@@ -2750,6 +2753,173 @@ Where Traders Meet Possibilities`;
     };
   }, [clientProfiles, offlineCustomers, offlinePurchases, propPurchaseApprovals, onlineTradingViewPurchases, journalPayments, tvSubscriptions, tvPendingDeliveries, reportYear, reportMonth]);
 
+  const buyerRecord = useMemo(() => {
+    const numberValue = (value: unknown) => {
+      const parsed = Number(value ?? 0);
+      return Number.isFinite(parsed) ? parsed : 0;
+    };
+    const selectedMonthStart = new Date(reportYear, reportMonth, 1);
+    const selectedMonthEnd = new Date(reportYear, reportMonth + 1, 1);
+    const inSelectedMonth = (date: any) => {
+      const time = new Date(date).getTime();
+      return Number.isFinite(time) && time >= selectedMonthStart.getTime() && time < selectedMonthEnd.getTime();
+    };
+    const formatStatus = (value: unknown) => String(value || "").replace(/_/g, " ").trim();
+    const websiteBuyer = (item: any) => {
+      const profile = getClientById(item.user_id);
+      const name =
+        profile?.nickname?.trim?.() ||
+        profile?.display_name?.trim?.() ||
+        profile?.full_name?.trim?.() ||
+        [profile?.first_name, profile?.last_name].filter(Boolean).join(" ").trim() ||
+        item.customer_name ||
+        item.customer_email ||
+        "Website customer";
+      const phone = profile?.phone || profile?.phone_number || item.customer_phone;
+      const email = profile?.email || item.customer_email;
+      return {
+        buyerKey: `website:${item.user_id || name}`,
+        buyerName: String(name),
+        buyerContact: phone ? displayPhone(phone) : displayEmail(email),
+        searchText: `${name} ${phone || ""} ${email || ""}`,
+      };
+    };
+    const offlineBuyer = (item: any) => {
+      const customer = offlineCustomers.find((entry) => entry.id === item.offline_customer_id);
+      const name = customer?.full_name || "WhatsApp / offline customer";
+      return {
+        buyerKey: `offline:${item.offline_customer_id || name}`,
+        buyerName: String(name),
+        buyerContact: customer?.phone ? displayPhone(customer.phone) : displayEmail(customer?.email),
+        searchText: `${name} ${customer?.phone || ""} ${customer?.email || ""}`,
+      };
+    };
+    const propProductLabel = (item: any) => {
+      const offer = Array.isArray(item.prop_offers) ? item.prop_offers[0] : item.prop_offers;
+      const program = Array.isArray(offer?.prop_programs) ? offer.prop_programs[0] : offer?.prop_programs;
+      const firm = Array.isArray(program?.prop_firms) ? program.prop_firms[0] : program?.prop_firms;
+      const parts = [
+        firm?.name || item.prop_firm || item.product_label || "Prop Firm account",
+        program?.name,
+        program?.phase || item.phase,
+        offer?.account_size ? `USD ${Number(offer.account_size).toLocaleString("en-NG")}` : item.account_size,
+      ].filter(Boolean);
+      return Array.from(new Set(parts.map(String))).join(" · ");
+    };
+
+    const rows = [
+      ...propPurchaseApprovals
+        .filter((item) => numberValue(item?.admin_verified_amount ?? item?.amount_paid) > 0)
+        .map((item) => ({
+          id: `prop:${item.id}`,
+          date: item.funded_at || item.approved_at || item.created_at,
+          service: "Prop Firm",
+          product: propProductLabel(item),
+          source: "website" as const,
+          sourceLabel: "Website",
+          paid: numberValue(item.admin_verified_amount ?? item.amount_paid),
+          cost: numberValue(item.cost_price),
+          status: [formatStatus(item.payment_status || "paid"), formatStatus(item.fulfillment_status)].filter(Boolean).join(" · "),
+          ...websiteBuyer(item),
+        })),
+      ...onlineTradingViewPurchases
+        .filter((item) => numberValue(item?.admin_verified_amount ?? item?.amount_paid) > 0)
+        .map((item) => ({
+          id: `tradingview:${item.id}`,
+          date: item.funded_at || item.approved_at || item.updated_at || item.created_at,
+          service: "TradingView",
+          product: [item.plan_name || item.product_label || "TradingView plan", item.duration_days ? `${item.duration_days} days` : ""].filter(Boolean).join(" · "),
+          source: "website" as const,
+          sourceLabel: "Website",
+          paid: numberValue(item.admin_verified_amount ?? item.amount_paid),
+          cost: numberValue(item.cost_price),
+          status: [formatStatus(item.payment_status || "paid"), formatStatus(item.fulfillment_status || item.order_status)].filter(Boolean).join(" · "),
+          ...websiteBuyer(item),
+        })),
+      ...journalPayments
+        .filter((item) => item?.status === "confirmed" && numberValue(item?.admin_verified_amount ?? item?.amount) > 0)
+        .map((item) => ({
+          id: `journal:${item.id}`,
+          date: item.confirmed_at || item.updated_at || item.created_at,
+          service: "Trade Journal",
+          product: item.plan_name || (item.duration_months ? `Trade Journal Pro · ${item.duration_months} month${Number(item.duration_months) === 1 ? "" : "s"}` : "Trade Journal"),
+          source: "website" as const,
+          sourceLabel: "Website",
+          paid: numberValue(item.admin_verified_amount ?? item.amount),
+          cost: numberValue(item.cost_price),
+          status: formatStatus(item.status),
+          ...websiteBuyer(item),
+        })),
+      ...offlinePurchases
+        .filter((item) => ["paid", "part_paid"].includes(item?.payment_status) && numberValue(item?.admin_verified_amount ?? item?.amount) > 0)
+        .map((item) => {
+          const service = item.product_type === "prop_firm" ? "Prop Firm" : item.product_type === "tradingview" ? "TradingView" : item.product_type === "trade_journal" ? "Trade Journal" : "Other";
+          const productParts = [
+            item.product_name || item.plan_name || item.prop_firm || service,
+            item.account_size,
+            item.phase,
+          ].filter(Boolean);
+          return {
+            id: `offline:${item.id}`,
+            date: item.created_at,
+            service,
+            product: Array.from(new Set(productParts.map(String))).join(" · "),
+            source: "offline" as const,
+            sourceLabel: "WhatsApp / Offline",
+            paid: numberValue(item.admin_verified_amount ?? item.amount),
+            cost: numberValue(item.cost_price),
+            status: [formatStatus(item.payment_status), formatStatus(item.order_status)].filter(Boolean).join(" · "),
+            ...offlineBuyer(item),
+          };
+        }),
+    ]
+      .filter((item) => item.date && inSelectedMonth(item.date))
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+    const services = ["All", ...["Prop Firm", "TradingView", "Trade Journal", "Other"].filter((service) => rows.some((row) => row.service === service))];
+    const query = buyerSearch.trim().toLowerCase();
+    const filteredRows = rows.filter((row) =>
+      (buyerSourceFilter === "all" || row.source === buyerSourceFilter) &&
+      (buyerServiceFilter === "All" || row.service === buyerServiceFilter) &&
+      (!query || `${row.searchText} ${row.product} ${row.service} ${row.sourceLabel}`.toLowerCase().includes(query))
+    );
+
+    return {
+      services,
+      rows: filteredRows,
+      orders: filteredRows.length,
+      buyers: new Set(filteredRows.map((row) => row.buyerKey)).size,
+      sales: filteredRows.reduce((sum, row) => sum + row.paid, 0),
+      profit: filteredRows.reduce((sum, row) => sum + (row.paid - row.cost), 0),
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clientProfiles, offlineCustomers, offlinePurchases, propPurchaseApprovals, onlineTradingViewPurchases, journalPayments, reportYear, reportMonth, buyerSearch, buyerSourceFilter, buyerServiceFilter, privacyMode]);
+
+  function downloadBuyerRecordCsv() {
+    const escapeCsv = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+    const lines = [
+      ["Date", "Buyer", "Contact", "Product", "Service", "Source", "Paid (NGN)", "Profit (NGN)", "Status"].map(escapeCsv).join(","),
+      ...buyerRecord.rows.map((row) => [
+        new Date(row.date).toLocaleDateString("en-NG"),
+        row.buyerName,
+        row.buyerContact,
+        row.product,
+        row.service,
+        row.sourceLabel,
+        privacyMode ? "Hidden" : row.paid,
+        privacyMode ? "Hidden" : row.paid - row.cost,
+        row.status,
+      ].map(escapeCsv).join(",")),
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `who-bought-${reportYear}-${String(reportMonth + 1).padStart(2, "0")}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   const profitAnalytics = useMemo(() => {
     const money = (value: unknown) => {
       const parsed = Number(value ?? 0);
@@ -4066,7 +4236,7 @@ Where Traders Meet Possibilities`;
         </aside>
 
         <div className="min-w-0">
-          <header className="fth-topbar sticky top-0 z-40 border-b border-slate-800 px-5 py-4 sm:px-8">
+          <header className="fth-topbar sticky top-0 z-40 border-b border-slate-800 bg-slate-950/95 px-5 py-4 backdrop-blur sm:px-8">
             <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-4">
               <div>
                 <p className="text-xs font-black uppercase tracking-[.18em] text-blue-400">Fidelity Traders Hub</p>
@@ -4449,6 +4619,120 @@ Where Traders Meet Possibilities`;
               <table className="w-full min-w-[760px] text-left text-sm">
                 <thead><tr className="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-500"><th className="pb-3">Year</th><th className="pb-3">Revenue</th><th className="pb-3">Cost</th><th className="pb-3">Profit</th><th className="pb-3">Orders</th><th className="pb-3">Margin</th></tr></thead>
                 <tbody>{businessAnalytics.yearlyRows.map((row) => <tr key={row.year} className="border-b border-slate-800/70"><td className="py-3 font-bold">{row.year}</td><td className="py-3">₦{row.revenue.toLocaleString("en-NG")}</td><td className="py-3">₦{row.cost.toLocaleString("en-NG")}</td><td className="py-3 text-emerald-300">₦{row.profit.toLocaleString("en-NG")}</td><td className="py-3">{row.orders}</td><td className="py-3">{row.margin.toFixed(1)}%</td></tr>)}</tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-5 rounded-3xl border border-slate-800 bg-slate-900 p-6">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <p className="text-xs font-black uppercase tracking-[.18em] text-emerald-400">Buyer record</p>
+              <h3 className="mt-2 text-xl font-black">Who bought</h3>
+              <p className="mt-1 max-w-3xl text-sm text-slate-400">
+                Every buyer for {new Date(reportYear, reportMonth, 1).toLocaleString("en-NG", { month: "long", year: "numeric" })} — website and WhatsApp/offline together.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={downloadBuyerRecordCsv}
+              disabled={buyerRecord.rows.length === 0}
+              className="rounded-xl bg-[#c8ff00] px-4 py-3 text-sm font-black text-slate-950 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Download CSV
+            </button>
+          </div>
+
+          <div className="mt-5 flex flex-col gap-3 md:flex-row">
+            <input
+              value={buyerSearch}
+              onChange={(e) => setBuyerSearch(e.target.value)}
+              placeholder="Search name, phone, email or product"
+              className="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white placeholder:text-slate-500"
+            />
+            <select
+              value={buyerSourceFilter}
+              onChange={(e) => setBuyerSourceFilter(e.target.value as "all" | "website" | "offline")}
+              className="rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm font-bold"
+            >
+              <option value="all">All sources</option>
+              <option value="website">Website</option>
+              <option value="offline">WhatsApp / Offline</option>
+            </select>
+          </div>
+
+          <div className="mt-3 flex flex-wrap gap-2">
+            {buyerRecord.services.map((service) => (
+              <button
+                key={service}
+                type="button"
+                onClick={() => setBuyerServiceFilter(service)}
+                className={`rounded-full px-4 py-2 text-sm font-black transition ${buyerServiceFilter === service ? "bg-[#c8ff00] text-slate-950" : "border border-slate-700 bg-slate-950 text-slate-300 hover:border-slate-500 hover:text-white"}`}
+              >
+                {service}
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-5">
+              <p className="text-xs font-black uppercase tracking-[.14em] text-emerald-300">Buyers shown</p>
+              <p className="mt-2 text-2xl font-black">{buyerRecord.buyers}</p>
+              <p className="mt-1 text-xs text-slate-400">{buyerRecord.orders} orders</p>
+            </div>
+            <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-5">
+              <p className="text-xs font-black uppercase tracking-[.14em] text-emerald-300">Sales shown</p>
+              <p className="mt-2 text-2xl font-black">{privacyMode ? "Hidden" : `₦${buyerRecord.sales.toLocaleString("en-NG")}`}</p>
+              <p className="mt-1 text-xs text-slate-400">Filtered buyer record</p>
+            </div>
+            <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-5">
+              <p className="text-xs font-black uppercase tracking-[.14em] text-emerald-300">Profit shown</p>
+              <p className="mt-2 text-2xl font-black">{privacyMode ? "Hidden" : `₦${buyerRecord.profit.toLocaleString("en-NG")}`}</p>
+              <p className="mt-1 text-xs text-slate-400">Paid minus recorded cost</p>
+            </div>
+          </div>
+
+          {buyerRecord.rows.length === 0 ? (
+            <div className="mt-5 rounded-2xl border border-slate-800 bg-slate-950 p-6 text-sm text-slate-400">
+              No buyers match this month and filter. Try another month, service, source or search.
+            </div>
+          ) : (
+            <div className="mt-5 overflow-x-auto">
+              <table className="w-full min-w-[980px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-500">
+                    <th className="pb-3 pr-4">Date</th>
+                    <th className="pb-3 pr-4">Buyer</th>
+                    <th className="pb-3 pr-4">Product</th>
+                    <th className="pb-3 pr-4">Source</th>
+                    <th className="pb-3 pr-4">Paid</th>
+                    <th className="pb-3 pr-4">Profit</th>
+                    <th className="pb-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {buyerRecord.rows.map((row) => (
+                    <tr key={row.id} className="border-b border-slate-800/70 align-top">
+                      <td className="whitespace-nowrap py-3 pr-4 text-slate-300">{new Date(row.date).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })}</td>
+                      <td className="py-3 pr-4">
+                        <p className="font-bold text-white">{row.buyerName}</p>
+                        <p className="mt-1 break-all text-xs text-slate-400">{row.buyerContact}</p>
+                      </td>
+                      <td className="py-3 pr-4">
+                        <p className="font-bold text-slate-100">{row.product}</p>
+                        <p className="mt-1 text-xs text-slate-500">{row.service}</p>
+                      </td>
+                      <td className="py-3 pr-4">
+                        <span className={`inline-block rounded-full px-2.5 py-1 text-[10px] font-black uppercase ${row.source === "website" ? "bg-blue-500/15 text-blue-200" : "bg-emerald-400/15 text-emerald-200"}`}>{row.sourceLabel}</span>
+                      </td>
+                      <td className="whitespace-nowrap py-3 pr-4 font-bold">{privacyMode ? "Hidden" : `₦${row.paid.toLocaleString("en-NG")}`}</td>
+                      <td className="whitespace-nowrap py-3 pr-4 font-bold text-emerald-300">{privacyMode ? "Hidden" : `₦${(row.paid - row.cost).toLocaleString("en-NG")}`}</td>
+                      <td className="py-3">
+                        <span className="inline-block rounded-full bg-slate-800 px-2.5 py-1 text-xs font-semibold capitalize text-slate-300">{row.status || "Recorded"}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
               </table>
             </div>
           )}
