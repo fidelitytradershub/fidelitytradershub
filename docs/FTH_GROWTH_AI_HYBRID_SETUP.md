@@ -28,6 +28,8 @@ Set these in the Vercel project that deploys the FTH Next.js website:
 | `OPENAI_API_KEY` | Yes | Server-side key used for Growth AI draft generation. |
 | `FTH_GROWTH_AI_MODEL` | No | Optional model override for follow-up drafting. Defaults to `gpt-6-luna`. |
 | `FTH_GROWTH_AI_DISCOVERY_MODEL` | No | Optional model override for web prospect discovery. Defaults to `FTH_GROWTH_AI_MODEL`, then `gpt-6-luna`. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Required for scheduled discovery | Server-side Supabase service role key used only by the protected daily job. Never expose it to the browser. |
+| `CRON_SECRET` | Required for scheduled discovery | Random secret of at least 16 characters used to authenticate Vercel's scheduled request. Never commit it to Git or share it in chat. |
 
 Keep `OPENAI_API_KEY` server-side. Do not add a `NEXT_PUBLIC_` prefix, commit the key to Git, or paste it into source files.
 
@@ -96,9 +98,24 @@ No additional provider key is required beyond the server-side `OPENAI_API_KEY` a
 
 ### Important limits of this milestone
 
-- Discovery is admin-triggered and on-demand. It is not yet a scheduled daily job.
+- Admins can trigger discovery on demand. A daily production schedule is configured for 08:00 UTC (09:00 Nigeria time, UTC+1); Vercel may invoke Hobby-plan jobs within the scheduled hour.
 - It searches public web sources; it does not scrape private groups, private profiles, phone numbers or email addresses.
 - A search result is a research candidate, not proof that the person is a buyer.
 - Adding a candidate to the Lead Centre does not mean they consented to marketing.
 - It does not send DMs, WhatsApp messages, emails or social posts.
 - Scheduled discovery, ad lead integrations, website registration attribution, WhatsApp Business messaging and customer-service automation remain later milestones.
+
+
+### Daily scheduled discovery
+
+The root `vercel.json` schedules a daily production GET request to `/api/admin/growth-ai/discover` at 08:00 UTC (09:00 in Nigeria, UTC+1). The route requires an exact `Authorization: Bearer <CRON_SECRET>` header, uses the server-side `SUPABASE_SERVICE_ROLE_KEY`, and records at most one scheduled run for its fixed daily search query per UTC day.
+
+Before the schedule can run:
+
+1. Apply the discovery migration in Supabase.
+2. Add `CRON_SECRET` (a random value of at least 16 characters) to the production Vercel project's environment variables.
+3. Add `SUPABASE_SERVICE_ROLE_KEY` to that same server-side environment.
+4. Confirm `OPENAI_API_KEY` is present.
+5. Deploy the reviewed change to production.
+
+Vercel Cron Jobs run only on production deployments. The job does not run on preview deployments. It only discovers and records public-source candidates; it never sends messages. A schedule may be missed or delivered more than once, so the route checks for an existing run before starting another search.
