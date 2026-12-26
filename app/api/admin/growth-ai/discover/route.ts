@@ -60,12 +60,12 @@ function platformFromUrl(value: string): Platform | null {
 function isPublicPostOrProfile(value: string, platform: Platform): boolean {
   try {
     const path = new URL(value).pathname.toLowerCase();
-    if (platform === "x") return /\\/status\\/\\d+/.test(path);
-    if (platform === "reddit") return /\\/comments\\//.test(path) || /\\/r\\/[^/]+\\/?$/.test(path) || /\\/user\\/[^/]+/.test(path);
-    if (platform === "youtube") return path === "/watch" || /^\\/@[^/]+/.test(path) || /\\/(channel|c)\\/[^/]+/.test(path);
-    if (platform === "instagram") return /\\/(p|reel|tv)\\//.test(path) || /^\\/[a-z0-9._]+\\/$/.test(path);
-    if (platform === "facebook") return /\\/(posts|videos|permalink\\.php|groups)\\//.test(path) || /permalink\\.php/.test(path);
-    if (platform === "tiktok") return /\\/video\\/\\d+/.test(path) || /^\\/@[^/]+\\/?$/.test(path);
+    if (platform === "x") return /\/status\/\d+/.test(path);
+    if (platform === "reddit") return /\/comments\//.test(path) || /\/r\/[^/]+\/?$/.test(path) || /\/user\/[^/]+/.test(path);
+    if (platform === "youtube") return path === "/watch" || /^\/@[^/]+/.test(path) || /\/(channel|c)\/[^/]+/.test(path);
+    if (platform === "instagram") return /\/(p|reel|tv)\//.test(path) || /^\/[a-z0-9._]+\/$/.test(path);
+    if (platform === "facebook") return /\/(posts|videos|permalink\.php|groups)\//.test(path) || /permalink\.php/.test(path);
+    if (platform === "tiktok") return /\/video\/\d+/.test(path) || /^\/@[^/]+\/?$/.test(path);
     return false;
   } catch {
     return false;
@@ -97,8 +97,8 @@ function classifyProspect(url: string, platform: Platform, title: string, descri
   let prospectType: ProspectType = "individual_trader";
   try {
     const pathname = new URL(url).pathname.toLowerCase();
-    if (platform === "reddit" && /^\\/r\\//.test(pathname)) prospectType = "trading_community";
-    else if (platform === "youtube" && (/^\\/@/.test(pathname) || /\\/(channel|c)\\//.test(pathname))) prospectType = "creator_or_educator";
+    if (platform === "reddit" && /^\/r\//.test(pathname)) prospectType = "trading_community";
+    else if (platform === "youtube" && (/^\/@/.test(pathname) || /\/(channel|c)\//.test(pathname))) prospectType = "creator_or_educator";
   } catch {
     // Keep the conservative individual label only when the URL is valid.
   }
@@ -112,21 +112,6 @@ function classifyProspect(url: string, platform: Platform, title: string, descri
     intent_signal: intentSignal,
     relevance_reason: (description.trim() || title.trim() || "Public result matched the requested forex-trading signals.").slice(0, 700),
   };
-}
-
-function normalizeUrl(value: string) {
-  try {
-    const url = new URL(value);
-    if (url.protocol !== "https:") return "";
-    url.hash = "";
-    return url.toString().replace(/\/$/, "").toLowerCase();
-  } catch {
-    return "";
-  }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === "object" && !Array.isArray(value));
 }
 
 export async function POST(request: Request) {
