@@ -19,6 +19,7 @@ type Lead = {
   whatsapp_opt_in: boolean;
   email_opt_in: boolean;
   consent_note: string | null;
+  first_contacted_at: string | null;
 };
 type MessageDraft = {
   id: string;
@@ -99,7 +100,7 @@ export default function FthGrowthAiWorkbench() {
     setError("");
     const [leadResult, draftResult] = await Promise.all([
       supabase.from("fth_leads")
-        .select("id, full_name, social_handle, source, source_url, product_interest, status, phone, email, whatsapp_opt_in, email_opt_in, consent_note")
+        .select("id, full_name, social_handle, source, source_url, product_interest, status, phone, email, whatsapp_opt_in, email_opt_in, consent_note, first_contacted_at")
         .order("created_at", { ascending: false }).limit(300),
       supabase.from("fth_lead_message_drafts")
         .select("*").order("created_at", { ascending: false }).limit(40),
@@ -181,6 +182,22 @@ export default function FthGrowthAiWorkbench() {
     setGenerating(false);
   }
 
+  async function saveDraftText(draft: MessageDraft) {
+    if (draft.status !== "draft" || !draft.draft_text.trim()) return;
+    setBusyDraftId(draft.id);
+    setError("");
+    const { data, error: updateError } = await supabase.from("fth_lead_message_drafts")
+      .update({ draft_text: draft.draft_text.trim(), updated_at: new Date().toISOString() })
+      .eq("id", draft.id).eq("status", "draft").select("id").maybeSingle();
+    if (updateError || !data) {
+      setError(updateError?.message || "This draft is no longer editable. Refresh and try again.");
+    } else {
+      setNotice("Your edits have been saved. Review the wording before approving.");
+    }
+    setBusyDraftId(null);
+    await loadData();
+  }
+
   async function changeDraftStatus(draft: MessageDraft, status: "approved" | "rejected") {
     if (draft.status !== "draft") return;
     setBusyDraftId(draft.id);
@@ -190,10 +207,10 @@ export default function FthGrowthAiWorkbench() {
     const patch = status === "approved"
       ? { status, approved_by: authData.user?.id ?? null, approved_at: new Date().toISOString(), updated_at: new Date().toISOString() }
       : { status, updated_at: new Date().toISOString() };
-    const { error: updateError } = await supabase.from("fth_lead_message_drafts")
-      .update(patch).eq("id", draft.id).eq("status", "draft");
-    if (updateError) {
-      setError(updateError.message);
+    const { data: updatedDraft, error: updateError } = await supabase.from("fth_lead_message_drafts")
+      .update(patch).eq("id", draft.id).eq("status", "draft").select("id").maybeSingle();
+    if (updateError || !updatedDraft) {
+      setError(updateError?.message || "This draft has already changed. Refresh and review its current status.");
       setBusyDraftId(null);
       return;
     }
@@ -226,11 +243,11 @@ export default function FthGrowthAiWorkbench() {
     setNotice("");
     const { data: authData } = await supabase.auth.getUser();
     const now = new Date().toISOString();
-    const { error: updateError } = await supabase.from("fth_lead_message_drafts")
+    const { data: markedDraft, error: updateError } = await supabase.from("fth_lead_message_drafts")
       .update({ status: "sent_manually", sent_by: authData.user?.id ?? null, sent_at: now, updated_at: now })
-      .eq("id", draft.id).eq("status", "approved");
-    if (updateError) {
-      setError(updateError.message);
+      .eq("id", draft.id).eq("status", "approved").select("id").maybeSingle();
+    if (updateError || !markedDraft) {
+      setError(updateError?.message || "This draft is no longer approved. Refresh and check its status.");
       setBusyDraftId(null);
       return;
     }
@@ -238,7 +255,7 @@ export default function FthGrowthAiWorkbench() {
     const nextStatus = lead.status === "new" || lead.status === "qualified" ? "contacted" : lead.status;
     const { error: leadError } = await supabase.from("fth_leads").update({
       status: nextStatus,
-      first_contacted_at: now,
+      first_contacted_at: lead.first_contacted_at ?? now,
       last_contacted_at: now,
       last_contact_channel: draft.channel,
       updated_at: now,
@@ -398,13 +415,18 @@ export default function FthGrowthAiWorkbench() {
             </div>
             <label className="mt-4 block text-sm font-semibold text-slate-300">
               Message draft
-              <textarea readOnly value={draft.draft_text} rows={3}
-                className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm font-normal leading-6 text-white" />
+              <textarea readOnly={draft.status !== "draft"} value={draft.draft_text} rows={3}
+                onChange={(event) => setDrafts((current) => current.map((item) => item.id === draft.id ? { ...item, draft_text: event.target.value } : item))}
+                className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm font-normal leading-6 text-white read-only:opacity-80" />
             </label>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" onClick={() => void copyDraft(draft.draft_text)}
-                className="rounded-xl border border-slate-700 px-3 py-2 text-xs font-bold text-slate-200 hover:border-slate-500">
-                Copy message
+              {draft.status === "draft" && <button type="button" onClick={() => void saveDraftText(draft)} disabled={busyDraftId === draft.id || !draft.draft_text.trim()}
+                className="rounded-xl border border-slate-700 px-3 py-2 text-xs font-bold text-slate-200 hover:border-slate-500 disabled:opacity-50">
+                Save edits
+              </button>}
+              <button type="button" onClick={() => void copyDraft(draft.draft_text)} disabled={draft.status === "draft" || draft.status === "rejected"}
+                className="rounded-xl border border-slate-700 px-3 py-2 text-xs font-bold text-slate-200 hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-40">
+                Copy approved message
               </button>
               {draft.status === "draft" && <>
                 <button type="button" onClick={() => void changeDraftStatus(draft, "approved")} disabled={busyDraftId === draft.id}
