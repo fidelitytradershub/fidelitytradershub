@@ -682,7 +682,7 @@ export default function FthLeadCentre() {
                         {lead.phone && <span className="text-slate-300">{lead.phone}{lead.whatsapp_opt_in ? " · WhatsApp opt-in" : " · no WhatsApp opt-in"}</span>}
                       </div>
                       {lead.notes && <p className="mt-3 whitespace-pre-wrap text-sm leading-5 text-slate-300">{lead.notes}</p>}
-                      {lead.source_url && <a href={isSafeHttpUrl(lead.source_url) ? lead.source_url : undefined} target="_blank" rel="noreferrer" className="mt-3 inline-block break-all text-xs font-bold text-sky-300 underline">Open source post / profile</a>}
+                      {lead.source_url && <a href={lead.source_url && isSafeHttpUrl(lead.source_url) ? lead.source_url : undefined} target="_blank" rel="noreferrer" className="mt-3 inline-block break-all text-xs font-bold text-sky-300 underline">Open source post / profile</a>}
                       {lead.first_contacted_at && <p className="mt-2 text-xs text-slate-500">First reached: {formatDate(lead.first_contacted_at)} · Last contact: {formatDate(lead.last_contacted_at)} ({lead.last_contact_channel || "—"})</p>}
                     </div>
                     <div className="flex w-full flex-col gap-2 lg:max-w-[230px]">
