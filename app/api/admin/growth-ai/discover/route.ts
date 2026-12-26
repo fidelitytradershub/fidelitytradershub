@@ -95,30 +95,64 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export async function POST(request: Request) {
   try {
     const authorization = request.headers.get("authorization") ?? "";
+    const cronSecret = process.env.CRON_SECRET;
+    const isCronRequest =
+      request.headers.get("x-fth-growth-cron") === "1" &&
+      Boolean(cronSecret) &&
+      authorization === `Bearer ${cronSecret}`;
     const accessToken = authorization.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
-    if (!accessToken) return jsonError("Please sign in again to use prospect discovery.", 401);
+    if (!isCronRequest && !accessToken) {
+      return jsonError("Please sign in again to use prospect discovery.", 401);
+    }
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!supabaseUrl || !supabaseAnonKey) {
       return jsonError("The Supabase server connection is not configured.", 503);
     }
+    if (isCronRequest && !serviceRoleKey) {
+      return jsonError("Scheduled discovery needs SUPABASE_SERVICE_ROLE_KEY configured server-side.", 503);
+    }
 
-    const userClient = createClient(supabaseUrl, supabaseAnonKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-      global: { headers: { Authorization: `Bearer ${accessToken}` } },
-    });
+    const userClient = isCronRequest
+      ? createClient(supabaseUrl, serviceRoleKey!, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        })
+      : createClient(supabaseUrl, supabaseAnonKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+          global: { headers: { Authorization: `Bearer ${accessToken}` } },
+        });
 
-    const { data: userData, error: userError } = await userClient.auth.getUser(accessToken);
-    if (userError || !userData.user) return jsonError("Your session is no longer valid. Please sign in again.", 401);
+    let actorId: string | null = null;
+    if (!isCronRequest) {
+      const { data: userData, error: userError } = await userClient.auth.getUser(accessToken);
+      if (userError || !userData.user) return jsonError("Your session is no longer valid. Please sign in again.", 401);
 
-    const { data: isAdmin, error: roleError } = await userClient.rpc("fth_lead_centre_is_admin");
-    if (roleError || isAdmin !== true) return jsonError("You do not have permission to run prospect discovery.", 403);
+      const { data: isAdmin, error: roleError } = await userClient.rpc("fth_lead_centre_is_admin");
+      if (roleError || isAdmin !== true) return jsonError("You do not have permission to run prospect discovery.", 403);
+      actorId = userData.user.id;
+    }
 
     const body = await request.json().catch(() => null);
     if (!isRecord(body) || typeof body.query !== "string") return jsonError("Enter a prospect search description.", 400);
     const query = body.query.trim().slice(0, 450);
     if (query.length < 12) return jsonError("Add more detail to the prospect search.", 400);
+
+    if (isCronRequest) {
+      const utcDayStart = new Date();
+      utcDayStart.setUTCHours(0, 0, 0, 0);
+      const { data: previousRuns, error: previousRunsError } = await userClient
+        .from("fth_growth_discovery_runs")
+        .select("id")
+        .eq("search_query", query)
+        .gte("created_at", utcDayStart.toISOString())
+        .limit(1);
+      if (previousRunsError) return jsonError("Could not verify today's scheduled discovery run.", 503);
+      if (previousRuns?.length) {
+        return Response.json({ alreadyRanToday: true, message: "The scheduled FTH prospect search has already run today." });
+      }
+    }
 
     const apiKey = process.env.OPENAI_API_KEY;
     if (!apiKey) return jsonError("AI is not connected. Add OPENAI_API_KEY to the website's server environment.", 503);
@@ -237,7 +271,7 @@ export async function POST(request: Request) {
         search_query: query,
         status: "completed",
         candidate_count: valid.length,
-        created_by: userData.user.id,
+        created_by: actorId,
       })
       .select("id")
       .single();
@@ -258,7 +292,7 @@ export async function POST(request: Request) {
         product_interest: prospect.product_interest,
         intent_signal: prospect.intent_signal,
         relevance_reason: prospect.relevance_reason,
-        created_by: userData.user.id,
+        created_by: actorId,
       }));
       const { data: saved, error: saveError } = await userClient
         .from("fth_growth_prospect_candidates")
@@ -283,4 +317,27 @@ export async function POST(request: Request) {
     }
     return jsonError("Prospect discovery encountered an unexpected error. Please try again.", 500);
   }
+}
+
+const DEFAULT_DAILY_DISCOVERY_QUERY =
+  "Scheduled daily FTH prospect discovery: find publicly visible Nigerian forex traders discussing prop firm funding, funded accounts, TradingView subscriptions, or trading tools. Prioritise recent, first-hand public posts with clear evidence. Return individual traders before creators or communities.";
+
+export async function GET(request: Request) {
+  const secret = process.env.CRON_SECRET;
+  const authorization = request.headers.get("authorization");
+  if (!secret || authorization !== `Bearer ${secret}`) {
+    return jsonError("Unauthorized scheduled discovery request.", 401);
+  }
+
+  const internalRequest = new Request(request.url, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${secret}`,
+      "Content-Type": "application/json",
+      "x-fth-growth-cron": "1",
+    },
+    body: JSON.stringify({ query: DEFAULT_DAILY_DISCOVERY_QUERY }),
+  });
+
+  return POST(internalRequest);
 }
