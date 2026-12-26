@@ -240,7 +240,7 @@ export default function FthGrowthAIProspectDiscovery() {
         >
           Refresh candidates
         </button>
-        <span className="text-xs text-slate-400">Searches the live web using your server-side OpenAI API connection.</span>
+        <span className="text-xs text-slate-400">Manual search is available now. A daily search is configured for around 9 AM Nigeria time after production deployment and secret setup.</span>
       </div>
 
       {error && <div role="alert" className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">{error}</div>}
