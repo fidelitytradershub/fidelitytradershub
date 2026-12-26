@@ -67,6 +67,11 @@ $$;
 revoke all on function public.fth_lead_centre_is_admin() from public;
 grant execute on function public.fth_lead_centre_is_admin() to authenticated;
 
+revoke all on public.fth_leads from anon;
+revoke all on public.fth_lead_activities from anon;
+grant select, insert, update, delete on public.fth_leads to authenticated;
+grant select, insert, update, delete on public.fth_lead_activities to authenticated;
+
 alter table public.fth_leads enable row level security;
 alter table public.fth_lead_activities enable row level security;
 
