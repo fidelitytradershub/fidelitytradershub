@@ -98,7 +98,7 @@ No additional provider key is required beyond the server-side `OPENAI_API_KEY` a
 
 ### Important limits of this milestone
 
-- Admins can trigger discovery on demand. A daily production schedule is configured for 08:00 UTC (09:00 Nigeria time, UTC+1); Vercel may invoke Hobby-plan jobs within the scheduled hour.
+- Admins can trigger discovery on demand. A daily Vercel Schedule is configured for 09:00 in the Africa/Lagos time zone. Invocation can be delayed within Vercel's schedule jitter window.
 - It searches public web sources; it does not scrape private groups, private profiles, phone numbers or email addresses.
 - A search result is a research candidate, not proof that the person is a buyer.
 - Adding a candidate to the Lead Centre does not mean they consented to marketing.
@@ -108,7 +108,7 @@ No additional provider key is required beyond the server-side `OPENAI_API_KEY` a
 
 ### Daily scheduled discovery
 
-The root `vercel.json` schedules a daily production GET request to `/api/admin/growth-ai/discover` at 08:00 UTC (09:00 in Nigeria, UTC+1). The route requires an exact `Authorization: Bearer <CRON_SECRET>` header, uses the server-side `SUPABASE_SERVICE_ROLE_KEY`, and records at most one scheduled run for its fixed daily search query per UTC day.
+The root `vercel.json` configures a daily GET request to `/api/admin/growth-ai/discover` at 09:00 in the `Africa/Lagos` time zone using Vercel Schedules. The route requires an exact `Authorization: Bearer <CRON_SECRET>` header, uses the server-side `SUPABASE_SERVICE_ROLE_KEY`, and records at most one scheduled run for its fixed daily search query per UTC day.
 
 Before the schedule can run:
 
@@ -118,4 +118,4 @@ Before the schedule can run:
 4. Confirm `OPENAI_API_KEY` is present.
 5. Deploy the reviewed change to production.
 
-Vercel Cron Jobs run only on production deployments. The job does not run on preview deployments. It only discovers and records public-source candidates; it never sends messages. A schedule may be missed or delivered more than once, so the route checks for an existing run before starting another search.
+Vercel Schedules support explicit time zones. Check the Schedules page in the Vercel project after deployment to confirm the job is active and review its run history. Invocation may be delayed by the configured plan's jitter window. The job only discovers and records public-source candidates; it never sends messages. The route checks for an existing run for the same daily query before starting another search.
