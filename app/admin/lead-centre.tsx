@@ -7,6 +7,7 @@ type LeadSource = "x" | "tiktok" | "instagram" | "facebook" | "youtube" | "whats
 type ProductInterest = "prop_firm" | "tradingview" | "both" | "unknown";
 type LeadStatus = "new" | "qualified" | "contacted" | "replied" | "registered" | "whatsapp_joined" | "customer" | "not_interested";
 type ActivityType = "discovered" | "qualified" | "contacted" | "public_engagement" | "replied" | "registered" | "journal_claimed" | "whatsapp_joined" | "purchased" | "note";
+type OutreachChannel = "public_social" | "whatsapp" | "email";
 
 type Lead = {
   id: string;
@@ -134,6 +135,14 @@ function csvCell(value: unknown) {
   return '"' + text.replace(/"/g, '""') + '"';
 }
 
+function availableOutreachChannels(lead: Lead): OutreachChannel[] {
+  const channels: OutreachChannel[] = [];
+  if (lead.source_url && ["x", "tiktok", "instagram", "facebook", "youtube"].includes(lead.source)) channels.push("public_social");
+  if (lead.phone && lead.whatsapp_opt_in) channels.push("whatsapp");
+  if (lead.email && lead.email_opt_in) channels.push("email");
+  return channels;
+}
+
 function statusClass(status: LeadStatus) {
   if (status === "customer" || status === "registered" || status === "whatsapp_joined") return "border-emerald-500/30 bg-emerald-500/10 text-emerald-300";
   if (status === "contacted" || status === "replied" || status === "qualified") return "border-blue-500/30 bg-blue-500/10 text-blue-300";
@@ -166,6 +175,7 @@ export default function FthLeadCentre() {
   const [sourceFilter, setSourceFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [interestFilter, setInterestFilter] = useState("all");
+  const [selectedOutreachChannels, setSelectedOutreachChannels] = useState<Record<string, OutreachChannel>>({});
 
   const loadWorkspace = useCallback(async () => {
     setLoading(true);
@@ -373,18 +383,15 @@ export default function FthLeadCentre() {
     await loadWorkspace();
   }
 
-  async function logOutreach(lead: Lead) {
-    const canUseWhatsApp = Boolean(lead.phone && lead.whatsapp_opt_in);
-    const canUseEmail = Boolean(lead.email && lead.email_opt_in);
-    const isPublicSocialLead = Boolean(lead.source_url && ["x", "tiktok", "instagram", "facebook", "youtube"].includes(lead.source));
-    if (!canUseWhatsApp && !canUseEmail && !isPublicSocialLead) {
-      setError("No contact permission or public source link is recorded. Do not send a direct marketing message without permission.");
+  async function logOutreach(lead: Lead, channel: OutreachChannel) {
+    const availableChannels = availableOutreachChannels(lead);
+    if (!availableChannels.includes(channel)) {
+      setError("This contact route is not available. Confirm the person's permission before using WhatsApp or email.");
       return;
     }
-    const channel = canUseWhatsApp ? "whatsapp" : canUseEmail ? "email" : "public_social";
-    const activityType: ActivityType = isPublicSocialLead && !canUseWhatsApp && !canUseEmail ? "public_engagement" : "contacted";
-    const message = activityType === "public_engagement"
-      ? "Public engagement manually completed by an FTH team member."
+    const activityType: ActivityType = channel === "public_social" ? "public_engagement" : "contacted";
+    const message = channel === "public_social"
+      ? "Public social engagement manually completed by an FTH team member."
       : `Permitted ${channel} outreach manually completed by an FTH team member.`;
 
     setLoggingLeadId(lead.id);
@@ -657,11 +664,8 @@ export default function FthLeadCentre() {
               </div>
             )}
             {filteredLeads.map((lead) => {
-              const canReach = Boolean(
-                (lead.phone && lead.whatsapp_opt_in) ||
-                (lead.email && lead.email_opt_in) ||
-                (lead.source_url && ["x", "tiktok", "instagram", "facebook", "youtube"].includes(lead.source))
-              );
+              const outreachChannels = availableOutreachChannels(lead);
+              const selectedChannel = selectedOutreachChannels[lead.id] ?? outreachChannels[0] ?? "public_social";
               const busy = loggingLeadId === lead.id;
               return (
                 <article key={lead.id} className="rounded-2xl border border-slate-800 bg-slate-950 p-4 sm:p-5">
@@ -692,10 +696,18 @@ export default function FthLeadCentre() {
                           {Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                         </select>
                       </label>
-                      <button type="button" disabled={!canReach || busy} onClick={() => void logOutreach(lead)} className="rounded-lg bg-blue-600 px-3 py-2.5 text-xs font-black text-white disabled:cursor-not-allowed disabled:opacity-40">
-                        {busy ? "Saving..." : "Log outreach completed"}
+                      {outreachChannels.length > 0 && (
+                        <label className="text-xs font-semibold text-slate-400">
+                          Contact route
+                          <select value={selectedChannel} onChange={(event) => setSelectedOutreachChannels((current) => ({ ...current, [lead.id]: event.target.value as OutreachChannel }))} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white">
+                            {outreachChannels.map((channel) => <option key={channel} value={channel}>{channel === "public_social" ? "Public social reply" : channel === "whatsapp" ? "WhatsApp (opt-in)" : "Email (opt-in)"}</option>)}
+                          </select>
+                        </label>
+                      )}
+                      <button type="button" disabled={outreachChannels.length === 0 || busy} onClick={() => void logOutreach(lead, selectedChannel)} className="rounded-lg bg-blue-600 px-3 py-2.5 text-xs font-black text-white disabled:cursor-not-allowed disabled:opacity-40">
+                        {busy ? "Saving..." : "Log completed outreach"}
                       </button>
-                      <p className="text-[11px] leading-4 text-slate-500">{canReach ? "Use after you have actually contacted them or engaged publicly." : "Add a public source link or record their opt-in before outreach."}</p>
+                      <p className="text-[11px] leading-4 text-slate-500">{outreachChannels.length > 0 ? "Log only after the public reply or permission-based message has actually been sent." : "Add a public post link or record opt-in permission before direct outreach."}</p>
                       <div className="grid grid-cols-2 gap-2">
                         <button type="button" disabled={busy} onClick={() => void addActivity(lead, "replied")} className="rounded-lg border border-slate-700 px-2 py-2 text-xs font-bold text-slate-300 disabled:opacity-40">Log reply</button>
                         <button type="button" disabled={busy} onClick={() => void addActivity(lead, "registered")} className="rounded-lg border border-slate-700 px-2 py-2 text-xs font-bold text-slate-300 disabled:opacity-40">Registered</button>
