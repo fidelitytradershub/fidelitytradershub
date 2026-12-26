@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import FthGrowthAICopilot from "./growth-ai-copilot";
+import FthGrowthAIProspectDiscovery from "./growth-ai-prospect-discovery";
 
 type LeadSource = "x" | "tiktok" | "instagram" | "facebook" | "youtube" | "whatsapp" | "website" | "referral" | "other";
 type ProductInterest = "prop_firm" | "tradingview" | "both" | "unknown";
@@ -548,6 +549,7 @@ export default function FthLeadCentre() {
 
   return (
     <div className="space-y-6">
+      <FthGrowthAIProspectDiscovery />
       <FthGrowthAICopilot
         leads={leads}
         onOutreachLogged={async (leadId, channel) => {
