@@ -161,7 +161,7 @@ export async function POST(request: Request) {
     const prompt = [
       "Find publicly visible prospects relevant to Fidelity Traders Hub (FTH), a Nigerian provider of prop-firm challenge accounts, TradingView subscriptions and trading journal products.",
       `Search brief: ${query}`,
-      "Search the live web. Return up to 8 distinct, evidence-backed public prospect candidates.",
+      "Search the live web. Return up to 3 distinct, evidence-backed public prospect candidates.",
       "Prioritise individuals who publicly self-identify as forex traders and public posts or profiles showing relevant buying signals: seeking a funded/prop-firm account, discussing prop-firm challenges, asking about TradingView, or looking for trading tools. Public trading educators and public communities may be returned separately as partnership or audience opportunities, not as confirmed buyers.",
       "Use only information visibly supported by a source returned by web search. source_url MUST exactly match a URL that you cite in the response. Never invent a person, handle, post, profile, source URL, buying signal or interest.",
       "Do not return email addresses, phone numbers, private contact details, private profiles, membership-only groups, or people whose age is unknown but who may be minors. Do not infer sensitive personal traits. Do not claim that a person wants to buy unless the public source clearly supports that signal.",
@@ -178,8 +178,8 @@ export async function POST(request: Request) {
       body: JSON.stringify({
         model,
         store: false,
-        max_output_tokens: 2400,
-        max_tool_calls: 4,
+        max_output_tokens: 1200,
+        max_tool_calls: 1,
         tool_choice: "required",
         tools: [{ type: "web_search" }],
         input: prompt,
