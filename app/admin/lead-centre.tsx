@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabaseClient";
 
 type LeadSource = "x" | "tiktok" | "instagram" | "facebook" | "youtube" | "whatsapp" | "website" | "referral" | "other";
@@ -111,6 +111,15 @@ const ACTIVITY_LABELS: Record<ActivityType, string> = {
 
 function isMissingLeadTables(message: string, code?: string) {
   return code === "42P01" || code === "PGRST205" || /fth_leads|fth_lead_activities/i.test(message) && /does not exist|could not find|schema cache/i.test(message);
+}
+
+function isSafeHttpUrl(value: string) {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
 }
 
 function formatDate(value: string | null | undefined) {
@@ -238,10 +247,14 @@ export default function FthLeadCentre() {
     [leads]
   );
 
-  async function addLead(event: React.FormEvent<HTMLFormElement>) {
+  async function addLead(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!form.full_name.trim()) {
       setError("Enter the prospect's name or public handle.");
+      return;
+    }
+    if (form.source_url.trim() && !isSafeHttpUrl(form.source_url.trim())) {
+      setError("Use a valid public http:// or https:// source URL.");
       return;
     }
     if (form.whatsapp_opt_in && !form.phone.trim()) {
@@ -322,6 +335,7 @@ export default function FthLeadCentre() {
 
     const matchingActivity: Partial<Record<LeadStatus, ActivityType>> = {
       qualified: "qualified",
+      contacted: "contacted",
       replied: "replied",
       registered: "registered",
       whatsapp_joined: "whatsapp_joined",
@@ -336,6 +350,15 @@ export default function FthLeadCentre() {
         details: `Lead status changed to ${STATUS_LABELS[nextStatus]}.`,
         created_by: authData.user?.id ?? null,
       });
+    }
+    if (nextStatus === "contacted") {
+      const now = new Date().toISOString();
+      await supabase.from("fth_leads").update({
+        first_contacted_at: lead.first_contacted_at ?? now,
+        last_contacted_at: now,
+        last_contact_channel: "manual",
+        updated_at: now,
+      }).eq("id", lead.id);
     }
     setNotice(`Updated ${lead.full_name} to ${STATUS_LABELS[nextStatus]}.`);
     await loadWorkspace();
@@ -650,7 +673,7 @@ export default function FthLeadCentre() {
                         {lead.phone && <span className="text-slate-300">{lead.phone}{lead.whatsapp_opt_in ? " · WhatsApp opt-in" : " · no WhatsApp opt-in"}</span>}
                       </div>
                       {lead.notes && <p className="mt-3 whitespace-pre-wrap text-sm leading-5 text-slate-300">{lead.notes}</p>}
-                      {lead.source_url && <a href={lead.source_url} target="_blank" rel="noreferrer" className="mt-3 inline-block break-all text-xs font-bold text-sky-300 underline">Open source post / profile</a>}
+                      {lead.source_url && <a href={isSafeHttpUrl(lead.source_url) ? lead.source_url : undefined} target="_blank" rel="noreferrer" className="mt-3 inline-block break-all text-xs font-bold text-sky-300 underline">Open source post / profile</a>}
                       {lead.first_contacted_at && <p className="mt-2 text-xs text-slate-500">First reached: {formatDate(lead.first_contacted_at)} · Last contact: {formatDate(lead.last_contacted_at)} ({lead.last_contact_channel || "—"})</p>}
                     </div>
                     <div className="flex w-full flex-col gap-2 lg:max-w-[230px]">
