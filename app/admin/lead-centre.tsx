@@ -129,7 +129,8 @@ function formatDate(value: string | null | undefined) {
 }
 
 function csvCell(value: unknown) {
-  const text = value == null ? "" : String(value);
+  const raw = value == null ? "" : String(value);
+  const text = /^[\\s]*[=+\\-@]/.test(raw) ? "'" + raw : raw;
   return '"' + text.replace(/"/g, '""') + '"';
 }
 
@@ -320,6 +321,14 @@ export default function FthLeadCentre() {
 
   async function updateStatus(lead: Lead, nextStatus: LeadStatus) {
     if (lead.status === nextStatus) return;
+    if (nextStatus === "contacted") {
+      const permittedContact = Boolean((lead.phone && lead.whatsapp_opt_in) || (lead.email && lead.email_opt_in));
+      const publicSocialSource = Boolean(lead.source_url && ["x", "tiktok", "instagram", "facebook", "youtube"].includes(lead.source));
+      if (!permittedContact && !publicSocialSource) {
+        setError("Record contact permission or a public post link before marking this person as contacted.");
+        return;
+      }
+    }
     setError("");
     setNotice("");
     const { data: authData } = await supabase.auth.getUser();
