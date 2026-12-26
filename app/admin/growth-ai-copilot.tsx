@@ -133,7 +133,7 @@ export default function FthGrowthAICopilot({ leads, onOutreachLogged }: Props) {
     setNotice("");
     try {
       await onOutreachLogged(selectedLead.id, channel);
-      setNotice("Outreach activity logged. The message was not sent by Growth AI.");
+      setNotice("Log attempt completed. Check the Lead Centre activity list to confirm; Growth AI did not send the message.");
     } finally {
       setLogging(false);
     }
@@ -197,7 +197,7 @@ export default function FthGrowthAICopilot({ leads, onOutreachLogged }: Props) {
         </label>
 
         <label className="block text-sm font-semibold text-slate-300 lg:col-span-2">
-          Conversation context <span className="font-normal text-slate-500">(optional)</span>
+          Conversation context <span className="font-normal text-slate-500">(optional — do not enter contact details or sensitive information)</span>
           <textarea
             value={context}
             onChange={(event) => setContext(event.target.value.slice(0, 1200))}
