@@ -383,6 +383,44 @@ export default function FthLeadCentre() {
     await loadWorkspace();
   }
 
+  async function revokeMarketingPermission(lead: Lead) {
+    const hasPermission = lead.whatsapp_opt_in || lead.email_opt_in;
+    if (!hasPermission) return;
+    const confirmed = window.confirm(`Disable all WhatsApp and email marketing permission for ${lead.full_name}?`);
+    if (!confirmed) return;
+
+    setLoggingLeadId(lead.id);
+    setError("");
+    setNotice("");
+    const { data: authData } = await supabase.auth.getUser();
+    const { error: updateError } = await supabase
+      .from("fth_leads")
+      .update({
+        whatsapp_opt_in: false,
+        email_opt_in: false,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", lead.id);
+
+    if (updateError) {
+      setError(updateError.message);
+      setLoggingLeadId(null);
+      return;
+    }
+
+    const { error: activityError } = await supabase.from("fth_lead_activities").insert({
+      lead_id: lead.id,
+      activity_type: "note",
+      channel: "manual",
+      details: "All direct marketing permissions disabled after permission withdrawal or admin request. Previous consent record retained for audit.",
+      created_by: authData.user?.id ?? null,
+    });
+    if (activityError) setError(activityError.message);
+    else setNotice(`WhatsApp and email marketing permissions disabled for ${lead.full_name}.`);
+    setLoggingLeadId(null);
+    await loadWorkspace();
+  }
+
   async function logOutreach(lead: Lead, channel: OutreachChannel) {
     const availableChannels = availableOutreachChannels(lead);
     if (!availableChannels.includes(channel)) {
@@ -715,6 +753,11 @@ export default function FthLeadCentre() {
                         <button type="button" disabled={busy} onClick={() => void addActivity(lead, "journal_claimed")} className="rounded-lg border border-slate-700 px-2 py-2 text-xs font-bold text-slate-300 disabled:opacity-40">Free journal</button>
                         <button type="button" disabled={busy} onClick={() => void addActivity(lead, "purchased")} className="col-span-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2 py-2 text-xs font-black text-emerald-300 disabled:opacity-40">Record purchase</button>
                       </div>
+                      {(lead.email_opt_in || lead.whatsapp_opt_in) && (
+                        <button type="button" disabled={busy} onClick={() => void revokeMarketingPermission(lead)} className="rounded-lg border border-rose-500/30 px-2 py-2 text-xs font-bold text-rose-300 disabled:opacity-40">
+                          Revoke all marketing opt-ins
+                        </button>
+                      )}
                       <div className="flex flex-wrap gap-2">
                         {lead.email && lead.email_opt_in && <a href={`mailto:${lead.email}`} className="flex-1 rounded-lg border border-slate-700 px-2 py-2 text-center text-xs font-bold text-slate-300">Email</a>}
                         {lead.phone && lead.whatsapp_opt_in && <a href={`https://wa.me/${lead.phone.replace(/[^0-9]/g, "")}`} target="_blank" rel="noreferrer" className="flex-1 rounded-lg border border-slate-700 px-2 py-2 text-center text-xs font-bold text-slate-300">WhatsApp</a>}
