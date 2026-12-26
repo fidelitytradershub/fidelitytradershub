@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import BrandLogo from "../BrandLogo";
 import MarketClockPage from "../market-clock/page";
+import FthLeadCentre from "./lead-centre";
 
 export default function AdminPage() {
   const [loading, setLoading] = useState(true);
@@ -4174,6 +4175,7 @@ Where Traders Meet Possibilities`;
                 ["withdrawals", "↗", "Withdrawals"],
                 ["support", "✉", "Support Inbox"],
                 ["referrals", "%", "Referrals & Discounts"],
+                ["lead_centre", "♧", "AI Lead Centre"],
                 ["trade_journal", "▤", "Trade Journal"],
                 ["archive", "□", "Archive"],
               ].map(([sectionId, icon, label]) => (
@@ -4462,6 +4464,7 @@ Where Traders Meet Possibilities`;
             ["withdrawals", "Withdrawals"],
             ["support", "Support Inbox"],
             ["referrals", "Referrals & Discounts"],
+            ["lead_centre", "AI Lead Centre"],
             ["trade_journal", "Trade Journal"],
             ["archive", "Archive"],
           ].map(([sectionId, label]) => (
@@ -7829,6 +7832,10 @@ Where Traders Meet Possibilities`;
             })}
           </div>
         </div>
+      </section>
+
+      <section className={`mt-8 ${activeAdminSection === "lead_centre" ? "block" : "hidden"}`}>
+        <FthLeadCentre />
       </section>
 
       <section className={`mt-8 ${activeAdminSection === "trade_journal" ? "block" : "hidden"}`}>
