@@ -26,7 +26,8 @@ Set these in the Vercel project that deploys the FTH Next.js website:
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `OPENAI_API_KEY` | Yes | Server-side key used for Growth AI draft generation. |
-| `FTH_GROWTH_AI_MODEL` | No | Optional model override. Defaults to `gpt-6-luna`. |
+| `FTH_GROWTH_AI_MODEL` | No | Optional model override for follow-up drafting. Defaults to `gpt-6-luna`. |
+| `FTH_GROWTH_AI_DISCOVERY_MODEL` | No | Optional model override for web prospect discovery. Defaults to `FTH_GROWTH_AI_MODEL`, then `gpt-6-luna`. |
 
 Keep `OPENAI_API_KEY` server-side. Do not add a `NEXT_PUBLIC_` prefix, commit the key to Git, or paste it into source files.
 
@@ -72,3 +73,32 @@ Each successful draft generation makes an OpenAI Responses API request. Monitor 
 - Automatic website registration or free-journal conversion attribution.
 
 These should be added only after the human-reviewed flow is tested and the necessary platform accounts, permissions, and event integrations are confirmed.
+
+
+## Public prospect discovery — first acquisition milestone
+
+The Admin Lead Centre now includes a **Public Prospect Discovery** workspace. An FTH admin can describe the target audience and run an on-demand live web search through the OpenAI Responses API web-search tool.
+
+The discovery workflow:
+
+1. Search for public forex-trader profiles, posts and relevant communities using a target description.
+2. Ask the model for a small set of evidence-backed candidate records.
+3. Accept a candidate only when its source URL matches a URL citation returned by web search.
+4. Save the candidate and its public source link to the discovery review queue.
+5. Let an admin review the evidence and add a suitable candidate to the Lead Centre.
+6. Keep WhatsApp and email permission false; discovery never supplies or infers consent.
+
+The discovery tables require this migration:
+
+`supabase/migrations/20261226181500_fth_growth_ai_prospect_discovery.sql`
+
+No additional provider key is required beyond the server-side `OPENAI_API_KEY` already used by the copilot. Web search uses API usage and is billed separately according to the API account.
+
+### Important limits of this milestone
+
+- Discovery is admin-triggered and on-demand. It is not yet a scheduled daily job.
+- It searches public web sources; it does not scrape private groups, private profiles, phone numbers or email addresses.
+- A search result is a research candidate, not proof that the person is a buyer.
+- Adding a candidate to the Lead Centre does not mean they consented to marketing.
+- It does not send DMs, WhatsApp messages, emails or social posts.
+- Scheduled discovery, ad lead integrations, website registration attribution, WhatsApp Business messaging and customer-service automation remain later milestones.
