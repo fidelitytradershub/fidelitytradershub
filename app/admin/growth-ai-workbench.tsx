@@ -137,8 +137,8 @@ export default function FthGrowthAiWorkbench() {
       setError("This prospect does not have the required public source or recorded opt-in for that channel.");
       return;
     }
-    if ((purpose === "reply" || purpose === "follow_up") && !postContext.trim()) {
-      setError("Add the post or conversation context for a reply or follow-up.");
+    if ((channel === "public_social" || purpose === "reply" || purpose === "follow_up") && !postContext.trim()) {
+      setError("Add the public post or conversation context so the AI can write a relevant, appropriate draft.");
       return;
     }
 
