@@ -53,7 +53,7 @@ function extractOutputText(payload: unknown): string {
 export async function POST(request: Request) {
   try {
     const authorization = request.headers.get("authorization") ?? "";
-    const accessToken = authorization.match(/^Bearer\\s+(.+)$/i)?.[1]?.trim();
+    const accessToken = authorization.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
     if (!accessToken) return jsonError("Please sign in again to use Growth AI.", 401);
 
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -119,7 +119,7 @@ export async function POST(request: Request) {
 
     // Keep customer contact details out of the model request. Only the minimum
     // sales context needed to prepare a draft is sent to the AI provider.
-    const firstName = lead.full_name.trim().split(/\\s+/)[0].slice(0, 50) || "Trader";
+    const firstName = lead.full_name.trim().split(/\s+/)[0].slice(0, 50) || "Trader";
     const prompt = [
       "Prepare an editable, human-reviewed FTH customer message.",
       `First name: ${firstName}`,
@@ -135,7 +135,7 @@ export async function POST(request: Request) {
       "Never promise profits, guaranteed funding, guaranteed pass rates, or financial outcomes. Do not invent testimonials, customer results, pricing, promotions, urgency or product capabilities. Do not ask for passwords, trading account credentials or payment details in a message.",
       "If product interest is unknown, make the recommended next step a simple question to understand the trader's need instead of guessing.",
       "Return exactly these four sections: RECOMMENDED NEXT ACTION, MESSAGE DRAFT, FOLLOW-UP (ONLY IF APPROPRIATE), HUMAN CHECK. Keep the message draft concise and suitable for the selected channel. For WhatsApp/email, include a polite way to decline further marketing where natural. State clearly in HUMAN CHECK that a team member must review and send it manually.",
-    ].join("\\n");
+    ].join("\n");
 
     const aiResponse = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
