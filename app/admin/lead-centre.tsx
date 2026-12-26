@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabaseClient";
+import FthGrowthAiWorkbench from "./growth-ai-workbench";
 
 type LeadSource = "x" | "tiktok" | "instagram" | "facebook" | "youtube" | "whatsapp" | "website" | "referral" | "other";
 type ProductInterest = "prop_firm" | "tradingview" | "both" | "unknown";
@@ -572,10 +573,11 @@ export default function FthLeadCentre() {
       </div>
 
       <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm leading-6 text-amber-100">
-        <strong>Current release:</strong> this is the secure lead register and tracking dashboard. Prospects are added by your team.
-        Automatic X/TikTok discovery, ad integrations and WhatsApp/email sending are not connected yet.
-        Contact counts increase only when a team member logs an outreach action.
+        <strong>Hybrid workflow:</strong> AI can assess a prospect and prepare a message draft for your review. It never sends or posts messages.
+        You must approve, copy and send each message yourself. Automatic X/TikTok discovery and provider-based sending are not connected.
       </div>
+
+      <FthGrowthAiWorkbench />
 
       {notice && <div role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">{notice}</div>}
       {error && <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">{error}</div>}
