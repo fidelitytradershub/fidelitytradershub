@@ -23,58 +23,95 @@ type ProspectResult = {
   relevance_reason: string;
 };
 
-type Citation = { url: string; title: string };
-
 function jsonError(message: string, status: number) {
   return Response.json({ error: message }, { status });
 }
 
-function extractOutputText(payload: unknown): string {
-  if (!payload || typeof payload !== "object") return "";
-  const response = payload as {
-    output_text?: unknown;
-    output?: Array<{ type?: string; content?: Array<{ type?: string; text?: string }> }>;
-  };
-  if (typeof response.output_text === "string") return response.output_text.trim();
-
-  const parts: string[] = [];
-  for (const item of response.output ?? []) {
-    if (item.type !== "message") continue;
-    for (const content of item.content ?? []) {
-      if (content.type === "output_text" && typeof content.text === "string") parts.push(content.text);
-    }
+function normalizeUrl(value: string) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:") return "";
+    url.hash = "";
+    return url.toString().replace(/\/$/, "").toLowerCase();
+  } catch {
+    return "";
   }
-  return parts.join("\n").trim();
 }
 
-function extractCitations(payload: unknown): Citation[] {
-  if (!payload || typeof payload !== "object") return [];
-  const response = payload as {
-    output?: Array<{
-      type?: string;
-      content?: Array<{
-        annotations?: Array<{ type?: string; url?: string; title?: string }>;
-      }>;
-    }>;
-  };
-  const citations = new Map<string, Citation>();
-  for (const item of response.output ?? []) {
-    if (item.type !== "message") continue;
-    for (const content of item.content ?? []) {
-      for (const annotation of content.annotations ?? []) {
-        if (annotation.type !== "url_citation" || typeof annotation.url !== "string") continue;
-        try {
-          const parsed = new URL(annotation.url);
-          if (parsed.protocol !== "https:") continue;
-          const key = parsed.toString().replace(/\/$/, "").toLowerCase();
-          citations.set(key, { url: parsed.toString(), title: String(annotation.title ?? "").slice(0, 240) });
-        } catch {
-          // Ignore malformed or non-URL citations.
-        }
-      }
-    }
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value && typeof value === "object" && !Array.isArray(value));
+}
+
+function platformFromUrl(value: string): Platform | null {
+  try {
+    const host = new URL(value).hostname.toLowerCase().replace(/^www\./, "");
+    if (host === "x.com" || host === "twitter.com") return "x";
+    if (host === "reddit.com" || host.endsWith(".reddit.com")) return "reddit";
+    if (host === "youtube.com" || host === "youtu.be" || host.endsWith(".youtube.com")) return "youtube";
+    if (host === "instagram.com" || host.endsWith(".instagram.com")) return "instagram";
+    if (host === "facebook.com" || host.endsWith(".facebook.com") || host === "fb.watch") return "facebook";
+    if (host === "tiktok.com" || host.endsWith(".tiktok.com")) return "tiktok";
+    return null;
+  } catch {
+    return null;
   }
-  return [...citations.values()];
+}
+
+function isPublicPostOrProfile(value: string, platform: Platform): boolean {
+  try {
+    const path = new URL(value).pathname.toLowerCase();
+    if (platform === "x") return /\\/status\\/\\d+/.test(path);
+    if (platform === "reddit") return /\\/comments\\//.test(path) || /\\/r\\/[^/]+\\/?$/.test(path) || /\\/user\\/[^/]+/.test(path);
+    if (platform === "youtube") return path === "/watch" || /^\\/@[^/]+/.test(path) || /\\/(channel|c)\\/[^/]+/.test(path);
+    if (platform === "instagram") return /\\/(p|reel|tv)\\//.test(path) || /^\\/[a-z0-9._]+\\/$/.test(path);
+    if (platform === "facebook") return /\\/(posts|videos|permalink\\.php|groups)\\//.test(path) || /permalink\\.php/.test(path);
+    if (platform === "tiktok") return /\\/video\\/\\d+/.test(path) || /^\\/@[^/]+\\/?$/.test(path);
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function classifyProspect(url: string, platform: Platform, title: string, description: string): ProspectResult | null {
+  const text = (title + " " + description).toLowerCase();
+  const hasPropSignal = /prop[ -]?firms?|funded account|funded trader|funding challenge|challenge account/.test(text);
+  const hasTradingViewSignal = /tradingview/.test(text);
+  const hasToolSignal = /forex trading tools?|trading journal|charting platform/.test(text);
+  const hasForexSignal = /forex|fx trader|currency trader|foreign exchange/.test(text);
+
+  if (!hasPropSignal && !hasTradingViewSignal && !hasToolSignal) return null;
+  if (!hasForexSignal && !hasPropSignal && !hasTradingViewSignal) return null;
+  if (!isPublicPostOrProfile(url, platform)) return null;
+
+  const productInterest: ProductInterest =
+    hasPropSignal && hasTradingViewSignal ? "both" :
+    hasPropSignal ? "prop_firm" :
+    hasTradingViewSignal ? "tradingview" : "unknown";
+
+  const seekingFunding = hasPropSignal && /looking for|seeking|need|recommend|which|anyone tried|where can i|how do i|get funded|want to/.test(text);
+  const intentSignal: IntentSignal = seekingFunding ? "seeking_funding" :
+    hasPropSignal ? "discussing_prop_firms" :
+    hasTradingViewSignal ? "interested_in_tradingview" :
+    hasToolSignal ? "trading_tools" : "unclear";
+
+  let prospectType: ProspectType = "individual_trader";
+  try {
+    const pathname = new URL(url).pathname.toLowerCase();
+    if (platform === "reddit" && /^\\/r\\//.test(pathname)) prospectType = "trading_community";
+    else if (platform === "youtube" && (/^\\/@/.test(pathname) || /\\/(channel|c)\\//.test(pathname))) prospectType = "creator_or_educator";
+  } catch {
+    // Keep the conservative individual label only when the URL is valid.
+  }
+
+  return {
+    display_name: title.trim().slice(0, 140) || "Public forex-trading post",
+    prospect_type: prospectType,
+    platform,
+    source_url: url,
+    product_interest: productInterest,
+    intent_signal: intentSignal,
+    relevance_reason: (description.trim() || title.trim() || "Public result matched the requested forex-trading signals.").slice(0, 700),
+  };
 }
 
 function normalizeUrl(value: string) {
@@ -154,115 +191,78 @@ export async function POST(request: Request) {
       }
     }
 
-    const apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey) return jsonError("AI is not connected. Add OPENAI_API_KEY to the website's server environment.", 503);
+    // Protect the keyless free search tier from rapid repeat clicks.
+    if (!isCronRequest) {
+      const cooldownSince = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+      const { data: recentRuns, error: recentRunsError } = await userClient
+        .from("fth_growth_discovery_runs")
+        .select("created_at")
+        .gte("created_at", cooldownSince)
+        .order("created_at", { ascending: false })
+        .limit(1);
+      if (recentRunsError) return jsonError("Could not check the recent search history. Please try again later.", 503);
+      if (recentRuns?.length) {
+        return jsonError("To protect the free search allowance, wait 10 minutes between prospect searches.", 429);
+      }
+    }
 
-    const model = process.env.FTH_GROWTH_AI_DISCOVERY_MODEL || process.env.FTH_GROWTH_AI_MODEL || "gpt-6-luna";
-    const prompt = [
-      "Find publicly visible prospects relevant to Fidelity Traders Hub (FTH), a Nigerian provider of prop-firm challenge accounts, TradingView subscriptions and trading journal products.",
-      `Search brief: ${query}`,
-      "Search the live web. Return up to 3 distinct, evidence-backed public prospect candidates.",
-      "Prioritise individuals who publicly self-identify as forex traders and public posts or profiles showing relevant buying signals: seeking a funded/prop-firm account, discussing prop-firm challenges, asking about TradingView, or looking for trading tools. Public trading educators and public communities may be returned separately as partnership or audience opportunities, not as confirmed buyers.",
-      "Use only information visibly supported by a source returned by web search. source_url MUST exactly match a URL that you cite in the response. Never invent a person, handle, post, profile, source URL, buying signal or interest.",
-      "Do not return email addresses, phone numbers, private contact details, private profiles, membership-only groups, or people whose age is unknown but who may be minors. Do not infer sensitive personal traits. Do not claim that a person wants to buy unless the public source clearly supports that signal.",
-      "The results are research candidates for human review only. Do not draft or send messages. Recommend public engagement only where the source is an open public post and platform rules permit it; otherwise suggest an opt-in route or partnership approach.",
-      "If there are not enough credible matches, return fewer results rather than padding the list. Use product_interest 'unknown' and intent_signal 'unclear' when the source does not support a stronger classification.",
-    ].join("\n");
-
-    const aiResponse = await fetch("https://api.openai.com/v1/responses", {
+    // Firecrawl supports keyless public web search with a free, IP-limited daily allowance.
+    // No OpenAI tokens are used by this prospect-discovery request.
+    const firecrawlResponse = await fetch("https://api.firecrawl.dev/v2/search", {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        model,
-        store: false,
-        max_output_tokens: 1200,
-        max_tool_calls: 1,
-        tool_choice: "required",
-        tools: [{ type: "web_search" }],
-        input: prompt,
-        text: {
-          format: {
-            type: "json_schema",
-            name: "fth_public_prospect_candidates",
-            strict: true,
-            schema: {
-              type: "object",
-              additionalProperties: false,
-              properties: {
-                prospects: {
-                  type: "array",
-                  items: {
-                    type: "object",
-                    additionalProperties: false,
-                    properties: {
-                      display_name: { type: "string" },
-                      prospect_type: { type: "string", enum: ["individual_trader", "creator_or_educator", "trading_community"] },
-                      platform: { type: "string", enum: ["x", "reddit", "youtube", "instagram", "facebook", "tiktok", "website", "other"] },
-                      source_url: { type: "string" },
-                      product_interest: { type: "string", enum: ["prop_firm", "tradingview", "both", "unknown"] },
-                      intent_signal: { type: "string", enum: ["seeking_funding", "discussing_prop_firms", "interested_in_tradingview", "trading_tools", "community_or_partnership", "unclear"] },
-                      relevance_reason: { type: "string" },
-                    },
-                    required: ["display_name", "prospect_type", "platform", "source_url", "product_interest", "intent_signal", "relevance_reason"],
-                  },
-                },
-              },
-              required: ["prospects"],
-            },
-          },
-        },
+        query: query + " Nigerian forex traders prop firm funded account TradingView public post",
+        sources: ["web"],
+        includeDomains: ["x.com", "twitter.com", "reddit.com", "youtube.com", "instagram.com", "facebook.com", "tiktok.com"],
+        location: "Nigeria",
+        limit: 5,
       }),
       cache: "no-store",
-      signal: AbortSignal.timeout(60000),
+      signal: AbortSignal.timeout(45000),
     });
 
-    const aiPayload = await aiResponse.json().catch(() => null);
-    if (!aiResponse.ok) {
+    const firecrawlPayload = await firecrawlResponse.json().catch(() => null);
+    if (!firecrawlResponse.ok) {
       const providerMessage =
-        isRecord(aiPayload) && isRecord(aiPayload.error) && typeof aiPayload.error.message === "string"
-          ? aiPayload.error.message
+        isRecord(firecrawlPayload) && typeof firecrawlPayload.error === "string"
+          ? firecrawlPayload.error
           : "";
+      if (firecrawlResponse.status === 429) {
+        return jsonError("The free public-search allowance is temporarily limited. Please wait before trying again.", 429);
+      }
       return jsonError(
-        providerMessage ? `Web discovery error: ${providerMessage.slice(0, 220)}` : "Prospect discovery could not complete. Please try again.",
+        providerMessage ? "Public search error: " + providerMessage.slice(0, 180) : "Public search could not complete. Please try again later.",
         502
       );
     }
 
-    const outputText = extractOutputText(aiPayload);
-    if (!outputText) return jsonError("The discovery search returned no structured results.", 502);
-
-    let parsed: { prospects?: unknown };
-    try {
-      parsed = JSON.parse(outputText) as { prospects?: unknown };
-    } catch {
-      return jsonError("The discovery results could not be read. Please run the search again.", 502);
+    if (!isRecord(firecrawlPayload) || firecrawlPayload.success !== true || !isRecord(firecrawlPayload.data)) {
+      return jsonError("The public-search provider returned an unreadable response.", 502);
     }
 
-    const citations = extractCitations(aiPayload);
-    const citationByUrl = new Map(citations.map((citation) => [normalizeUrl(citation.url), citation]));
-    const rawProspects = Array.isArray(parsed.prospects) ? parsed.prospects : [];
+    const rawResults = Array.isArray(firecrawlPayload.data.web) ? firecrawlPayload.data.web : [];
     const valid: Array<ProspectResult & { source_title: string }> = [];
     const seen = new Set<string>();
 
-    for (const raw of rawProspects) {
-      if (!isRecord(raw)) continue;
-      const prospect = raw as unknown as ProspectResult;
-      const sourceKey = typeof prospect.source_url === "string" ? normalizeUrl(prospect.source_url) : "";
-      const citation = citationByUrl.get(sourceKey);
-      if (!citation || seen.has(sourceKey)) continue;
-      if (typeof prospect.display_name !== "string" || !prospect.display_name.trim()) continue;
-      if (typeof prospect.relevance_reason !== "string" || !prospect.relevance_reason.trim()) continue;
+    for (const raw of rawResults) {
+      if (!isRecord(raw) || typeof raw.url !== "string") continue;
+      const sourceKey = normalizeUrl(raw.url);
+      if (!sourceKey || seen.has(sourceKey)) continue;
+      const platform = platformFromUrl(raw.url);
+      if (!platform) continue;
+      const title = typeof raw.title === "string" ? raw.title : "";
+      const description = typeof raw.description === "string" ? raw.description : "";
+      const prospect = classifyProspect(raw.url, platform, title, description);
+      if (!prospect) continue;
+
       seen.add(sourceKey);
       valid.push({
         ...prospect,
-        display_name: prospect.display_name.trim().slice(0, 140),
-        relevance_reason: prospect.relevance_reason.trim().slice(0, 700),
-        source_url: citation.url,
-        source_title: citation.title || prospect.display_name.trim().slice(0, 140),
+        source_url: raw.url,
+        source_title: title.slice(0, 240) || raw.url,
       });
+      if (valid.length >= 3) break;
     }
 
     const { data: run, error: runError } = await userClient
