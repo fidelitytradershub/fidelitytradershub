@@ -131,7 +131,7 @@ function formatDate(value: string | null | undefined) {
 
 function csvCell(value: unknown) {
   const raw = value == null ? "" : String(value);
-  const text = /^[\\s]*[=+\\-@]/.test(raw) ? "'" + raw : raw;
+  const text = /^[\s]*[=+\-@]/.test(raw) ? "'" + raw : raw;
   return '"' + text.replace(/"/g, '""') + '"';
 }
 
