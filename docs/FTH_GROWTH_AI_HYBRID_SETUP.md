@@ -27,7 +27,6 @@ Set these in the Vercel project that deploys the FTH Next.js website:
 | --- | --- | --- |
 | `OPENAI_API_KEY` | Yes | Server-side key used for Growth AI draft generation. |
 | `FTH_GROWTH_AI_MODEL` | No | Optional model override for follow-up drafting. Defaults to `gpt-6-luna`. |
-| `FTH_GROWTH_AI_DISCOVERY_MODEL` | No | Optional model override for web prospect discovery. Defaults to `FTH_GROWTH_AI_MODEL`, then `gpt-6-luna`. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Required for scheduled discovery | Server-side Supabase service role key used only by the protected daily job. Never expose it to the browser. |
 | `CRON_SECRET` | Required for scheduled discovery | Random secret of at least 16 characters used to authenticate Vercel's scheduled request. Never commit it to Git or share it in chat. |
 
@@ -79,13 +78,13 @@ These should be added only after the human-reviewed flow is tested and the neces
 
 ## Public prospect discovery — first acquisition milestone
 
-The Admin Lead Centre now includes a **Public Prospect Discovery** workspace. An FTH admin can describe the target audience and run an on-demand live web search through the OpenAI Responses API web-search tool.
+The Admin Lead Centre now includes a **Public Prospect Discovery** workspace. An FTH admin can describe the target audience and run an on-demand public web search through Firecrawl's keyless free search endpoint. Discovery does not call OpenAI and does not require a Firecrawl API key.
 
 The discovery workflow:
 
 1. Search for public forex-trader profiles, posts and relevant communities using a target description.
-2. Ask the model for a small set of evidence-backed candidate records.
-3. Accept a candidate only when its source URL matches a URL citation returned by web search.
+2. Retrieve a small set of search results from public social platforms (X, Reddit, YouTube, Instagram, Facebook and TikTok).
+3. Filter results using conservative URL and keyword checks; a result is only a research candidate, not a verified buyer.
 4. Save the candidate and its public source link to the discovery review queue.
 5. Let an admin review the evidence and add a suitable candidate to the Lead Centre.
 6. Keep WhatsApp and email permission false; discovery never supplies or infers consent.
@@ -94,11 +93,11 @@ The discovery tables require this migration:
 
 `supabase/migrations/20261226181500_fth_growth_ai_prospect_discovery.sql`
 
-No additional provider key is required beyond the server-side `OPENAI_API_KEY` already used by the copilot. Web search uses API usage and is billed separately according to the API account.
+Discovery uses Firecrawl's keyless free tier and needs no additional API key. Keyless access is rate-limited per server IP address and per day, so the feature includes a ten-minute cooldown between manual searches. The Follow-up Copilot still uses the server-side `OPENAI_API_KEY`.
 
 ### Important limits of this milestone
 
-- Admins can trigger discovery on demand. A daily Vercel Cron is configured for 08:00 UTC (09:00 Nigeria time, Africa/Lagos). On Hobby plans, invocation may occur within the scheduled hour.
+- Admins can trigger discovery on demand. A daily Vercel Cron is configured for 08:00 UTC (09:00 Nigeria time, Africa/Lagos). On Hobby plans, invocation may occur within the scheduled hour. Firecrawl's free keyless tier has per-IP daily limits; it is not unlimited.
 - It searches public web sources; it does not scrape private groups, private profiles, phone numbers or email addresses.
 - A search result is a research candidate, not proof that the person is a buyer.
 - Adding a candidate to the Lead Centre does not mean they consented to marketing.
@@ -115,7 +114,7 @@ Before the schedule can run:
 1. Apply the discovery migration in Supabase.
 2. Add `CRON_SECRET` (a random value of at least 16 characters) to the production Vercel project's environment variables.
 3. Add `SUPABASE_SERVICE_ROLE_KEY` to that same server-side environment.
-4. Confirm `OPENAI_API_KEY` is present.
+4. Confirm `OPENAI_API_KEY` is present for Follow-up Copilot message drafts. It is not needed for prospect discovery.
 5. Deploy the reviewed change to production.
 
 Vercel Cron Jobs use UTC. On Hobby plans, the job can run at any point within the scheduled hour; check the Cron Jobs page in the Vercel project after deployment to confirm it is registered and review its run history. The job only discovers and records public-source candidates; it never sends messages. The route checks for an existing run for the same daily query before starting another search.
