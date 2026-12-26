@@ -1,11 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "schedules": {
-    "fth-daily-prospect-discovery": {
+  "crons": [
+    {
       "path": "/api/admin/growth-ai/discover",
-      "schedule": "0 9 * * *",
-      "timezone": "Africa/Lagos",
-      "requestMethod": "GET"
+      "schedule": "0 8 * * *"
     }
-  }
+  ]
 }
