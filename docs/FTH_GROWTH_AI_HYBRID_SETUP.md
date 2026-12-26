@@ -103,7 +103,7 @@ No additional provider key is required beyond the server-side `OPENAI_API_KEY` a
 - A search result is a research candidate, not proof that the person is a buyer.
 - Adding a candidate to the Lead Centre does not mean they consented to marketing.
 - It does not send DMs, WhatsApp messages, emails or social posts.
-- Scheduled discovery, ad lead integrations, website registration attribution, WhatsApp Business messaging and customer-service automation remain later milestones.
+- Dedicated social-platform API discovery, ad lead integrations, website registration attribution, WhatsApp Business messaging and customer-service automation remain later milestones.
 
 
 ### Daily scheduled discovery
