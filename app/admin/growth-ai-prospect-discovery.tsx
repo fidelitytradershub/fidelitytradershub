@@ -240,7 +240,7 @@ export default function FthGrowthAIProspectDiscovery() {
         >
           Refresh candidates
         </button>
-        <span className="text-xs text-slate-400">Automatic daily search will start after final setup and launch. This Preview is where we test it first.</span>
+        <span className="text-xs text-slate-400">Manual search is available now. Daily search is scheduled for 09:00 Nigeria time and runs automatically once CRON_SECRET and SUPABASE_SERVICE_ROLE_KEY are configured in Vercel Production. It saves public-source candidates only; it never sends messages.</span>
       </div>
 
       {error && <div role="alert" className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">{error}</div>}

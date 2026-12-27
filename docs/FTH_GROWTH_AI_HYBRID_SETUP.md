@@ -139,7 +139,7 @@ Apply these migrations in order in the Supabase SQL Editor:
 
 1. `supabase/migrations/20261226170000_fth_lead_centre.sql`
 2. `supabase/migrations/20261226181500_fth_growth_ai_prospect_discovery.sql`
-3. `supabase/migrations/20261227090000_fth_free_journal_signup_offer.sql`
+3. `supabase/migrations/20261227095100_fth_growth_journal_trial.sql`
 
 The reward migration:
 - Creates a one-time reward record per auth user.
@@ -154,7 +154,7 @@ For source attribution, use signup links with `utm_source=x`, `utm_source=tiktok
 
 ### FTH community invitation
 
-Set `NEXT_PUBLIC_FTH_COMMUNITY_INVITE_URL` in Vercel to the approved FTH WhatsApp or Telegram group invitation URL. The active free-journal page displays a **Join FTH Community** button only when this value is configured. No group invite URL has been hardcoded.
+The official FTH WhatsApp Community invitation supplied by the owner is included as the default destination for the **Join FTH Community** button on the active free-journal welcome banner. `NEXT_PUBLIC_FTH_COMMUNITY_INVITE_URL` is optional and can override the default if the invitation changes.
 
 The reward starts after email confirmation, not at the moment the user submits the form. The user then signs in to access the journal. If email confirmation is disabled in Supabase for a particular environment, the auth confirmation field is set at account creation and the trigger grants the offer immediately.
 
