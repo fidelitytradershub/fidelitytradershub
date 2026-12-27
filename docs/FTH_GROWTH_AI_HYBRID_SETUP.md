@@ -29,6 +29,8 @@ Set these in the Vercel project that deploys the FTH Next.js website:
 | `FTH_GROWTH_AI_MODEL` | No | Optional model override for follow-up drafting. Defaults to `gpt-6-luna`. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Required for scheduled discovery | Server-side Supabase service role key used only by the protected daily job. Never expose it to the browser. |
 | `CRON_SECRET` | Required for scheduled discovery | Random secret of at least 16 characters used to authenticate Vercel's scheduled request. Never commit it to Git or share it in chat. |
+| `X_API_BEARER_TOKEN` | Optional for X replies | Server-side X developer bearer token for searching public replies under selected forex educator posts. |
+| `FTH_X_INFLUENCER_HANDLES` | Optional for X replies | Up to three comma-separated public X usernames used by the daily scheduled search. |
 
 Keep `OPENAI_API_KEY` server-side. Do not add a `NEXT_PUBLIC_` prefix, commit the key to Git, or paste it into source files.
 
@@ -95,7 +97,7 @@ The discovery workflow:
 
 1. Search for public forex-trader profiles, posts and relevant communities using a target description.
 2. Retrieve a small set of search results from public social platforms (X, Reddit, YouTube, Instagram, Facebook and TikTok).
-3. Filter results using conservative URL and keyword checks; a result is only a research candidate, not a verified buyer.
+3. Apply broad forex-audience matching instead of requiring buying intent. Eligible evidence includes public forex-related profiles and conversations, relevant instruments/strategies, and optional public replies under selected X educator accounts. Each candidate receives a transparent relevance score and evidence signals; this is not a purchase-intent prediction.
 4. Save the candidate and its public source link to the discovery review queue.
 5. Let an admin review the evidence and add a suitable candidate to the Lead Centre.
 6. Keep WhatsApp and email permission false; discovery never supplies or infers consent.
@@ -170,3 +172,24 @@ The reward starts after email confirmation, not at the moment the user submits t
 8. Configure the community invitation URL and confirm the button opens the approved group link.
 
 Do not use an existing customer account for the first test. The one-time reward is intentionally not reissued to the same user.
+
+
+## Broader forex-audience discovery
+
+FTH discovery targets people who show public forex interest, not only people actively asking to buy. It accepts forex-related public profile bios and conversations about currency pairs, XAUUSD, GBPUSD, price action, charts, technical analysis, trading setups, trading psychology and forex learning. It excludes clear vendor promotions, referral spam and sales posts.
+
+Each saved candidate includes an audience category, an explainable 0–100 forex-relevance score, evidence signals explaining why the public result matched, and the original public source link. The score measures relevance to the forex audience; it does not prove that someone is a trader, a Nigerian resident, or ready to purchase.
+
+### Optional X influencer-reply discovery
+
+To search actual public replies beneath selected forex educator posts, configure:
+- `X_API_BEARER_TOKEN`: a server-side X developer API bearer token.
+- `FTH_X_INFLUENCER_HANDLES`: up to three comma-separated public X usernames to monitor for the scheduled search.
+
+The admin can also enter up to three handles during a manual search. When configured, FTH reads a small number of recent public posts from each selected account and searches the public replies within those conversations. X recent-search access is subject to the access tier, rate limits and recent-search window granted to the X developer app. This is not comprehensive coverage of every comment or historical reply.
+
+If X API credentials are not configured, broad public-web discovery continues to work, but direct reply scanning is shown as unavailable in the search report.
+
+Apply the new migration after the existing FTH Growth AI prospect-discovery migration:
+
+`supabase/migrations/20261227100000_fth_broader_forex_audience_discovery.sql`

@@ -4,9 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 
 type Platform = "x" | "reddit" | "youtube" | "instagram" | "facebook" | "tiktok" | "website" | "other";
-type ProspectType = "individual_trader" | "creator_or_educator" | "trading_community";
+type ProspectType = "individual_trader" | "forex_interested_person" | "creator_or_educator" | "trading_community";
 type ProductInterest = "prop_firm" | "tradingview" | "both" | "unknown";
 type CandidateStatus = "pending_review" | "added_to_leads" | "dismissed";
+type AudienceCategory = "forex_profile" | "forex_conversation" | "influencer_audience" | "trading_community" | "trading_tools_interest";
 
 type Candidate = {
   id: string;
@@ -17,9 +18,19 @@ type Candidate = {
   source_title: string;
   product_interest: ProductInterest;
   intent_signal: string;
+  audience_category?: AudienceCategory;
+  audience_score?: number;
+  evidence_signals?: string[];
   relevance_reason: string;
   candidate_status: CandidateStatus;
   created_at: string;
+};
+
+type SearchDiagnostics = {
+  webResultsReturned: number; supportedSocialUrls: number; publicProfilesOrPosts: number;
+  forexRelevantResults: number; promotionalResultsSkipped: number; qualifiedProspects: number;
+  newCandidatesSaved: number; duplicatesSkipped: number; xApiConfigured: boolean; xTargetAccounts: number;
+  xAccountsChecked: number; xPostsChecked: number; xRepliesSeen: number; xRepliesSkipped: number; xApiError: string | null;
 };
 
 const PLATFORM_LABELS: Record<Platform, string> = {
@@ -34,7 +45,8 @@ const PLATFORM_LABELS: Record<Platform, string> = {
 };
 
 const TYPE_LABELS: Record<ProspectType, string> = {
-  individual_trader: "Forex trader",
+  individual_trader: "Self-described forex trader",
+  forex_interested_person: "Forex-interested person",
   creator_or_educator: "Creator / educator",
   trading_community: "Trading community",
 };
@@ -44,6 +56,10 @@ const INTEREST_LABELS: Record<ProductInterest, string> = {
   tradingview: "TradingView",
   both: "Both",
   unknown: "Not yet clear",
+};
+
+const AUDIENCE_LABELS: Record<AudienceCategory, string> = {
+  forex_profile: "Forex-related profile", forex_conversation: "Forex conversation", influencer_audience: "Forex influencer audience", trading_community: "Trading community", trading_tools_interest: "Trading tools discussion",
 };
 
 const SOURCE_BY_PLATFORM: Record<Platform, string> = {
@@ -59,8 +75,10 @@ const SOURCE_BY_PLATFORM: Record<Platform, string> = {
 
 export default function FthGrowthAIProspectDiscovery() {
   const [query, setQuery] = useState(
-    "Find Nigerian forex traders who are publicly asking for help choosing prop firm challenges, funded accounts, or TradingView subscriptions. Prefer real trader posts, not vendors, advertisements, or referral promotions."
+    "Find Nigerian forex-interested people: public forex trader profiles, people posting or discussing forex, people commenting in public forex conversations, and people engaging with forex educators. Include forex learning, chart analysis, XAUUSD, GBPUSD, price action, trading setups and trading psychology. Do not require them to be ready to buy. Exclude vendors, advertisements, referral promotions and spam."
   );
+  const [influencerHandles, setInfluencerHandles] = useState("");
+  const [diagnostics, setDiagnostics] = useState<SearchDiagnostics | null>(null);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [loading, setLoading] = useState(true);
   const [searching, setSearching] = useState(false);
@@ -77,7 +95,7 @@ export default function FthGrowthAIProspectDiscovery() {
       .limit(40);
     if (loadError) {
       setError(/fth_growth_prospect_candidates|does not exist|schema cache/i.test(loadError.message)
-        ? "Apply the FTH Growth AI discovery migration before using this workspace."
+        ? "Apply the FTH Growth AI discovery migrations before using this workspace."
         : loadError.message);
     } else {
       setCandidates((data ?? []) as Candidate[]);
@@ -98,6 +116,7 @@ export default function FthGrowthAIProspectDiscovery() {
     setSearching(true);
     setError("");
     setNotice("");
+    setDiagnostics(null);
     try {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       const accessToken = sessionData.session?.access_token;
@@ -109,13 +128,14 @@ export default function FthGrowthAIProspectDiscovery() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${accessToken}`,
         },
-        body: JSON.stringify({ query: query.trim() }),
+        body: JSON.stringify({ query: query.trim(), influencerHandles: influencerHandles.trim() }),
       });
       const payload = await response.json().catch(() => null) as
-        | { message?: string; error?: string; prospectsFound?: number; newCandidatesSaved?: number; duplicatesSkipped?: number }
+        | { message?: string; error?: string; diagnostics?: SearchDiagnostics }
         | null;
       if (!response.ok || !payload) throw new Error(payload?.error || "Prospect discovery failed.");
-      setNotice(payload.message || `Found ${payload.prospectsFound ?? 0} person or people.`);
+      setNotice(payload.message || "Public prospect discovery completed.");
+      setDiagnostics(payload.diagnostics ?? null);
       await loadCandidates();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to discover prospects.");
@@ -201,9 +221,9 @@ export default function FthGrowthAIProspectDiscovery() {
       <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
         <div className="max-w-3xl">
           <p className="text-xs font-black uppercase tracking-[.18em] text-lime-300">FTH customer finder</p>
-          <h3 className="mt-2 text-2xl font-black text-white">Find potential customers</h3>
+          <h3 className="mt-2 text-2xl font-black text-white">Find forex-interested people</h3>
           <p className="mt-2 text-sm leading-6 text-slate-300">
-            The AI searches public posts for Nigerian traders who may need FTH products. It prioritises people asking questions—not people advertising their own services.
+            Find people who identify with forex, discuss charts and trading, or participate in public forex conversations. They do not need to be ready to buy.
           </p>
         </div>
         <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-200">
@@ -212,15 +232,23 @@ export default function FthGrowthAIProspectDiscovery() {
       </div>
 
       <label className="mt-5 block text-sm font-semibold text-slate-300">
-        Who should we find?
+        Which forex audience should we find?
         <textarea
           value={query}
           onChange={(event) => setQuery(event.target.value.slice(0, 450))}
           rows={3}
           maxLength={450}
           className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm leading-6 text-white placeholder:text-slate-500"
-          placeholder="Example: Nigerian forex traders publicly asking about prop firm challenges or TradingView."
+          placeholder="Find people with public forex-related profiles, posts and conversations."
         />
+      </label>
+
+      <label className="mt-4 block text-sm font-semibold text-slate-300">
+        X forex educators or large accounts to monitor (optional)
+        <input value={influencerHandles} onChange={(event) => setInfluencerHandles(event.target.value.slice(0, 180))} maxLength={180}
+          placeholder="Enter up to 3 X usernames, separated by commas (without @)"
+          className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white placeholder:text-slate-500" />
+        <span className="mt-1 block text-xs font-normal leading-5 text-slate-400">Direct reply discovery needs an X API Bearer Token in Vercel Production. Without it, FTH searches indexed public web results only.</span>
       </label>
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -230,7 +258,7 @@ export default function FthGrowthAIProspectDiscovery() {
           disabled={searching || loading}
           className="rounded-xl bg-lime-400 px-5 py-3 text-sm font-black text-slate-950 hover:bg-lime-300 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {searching ? "Searching public sources..." : "Find potential customers"}
+          {searching ? "Searching public forex conversations..." : "Find forex audience"}
         </button>
         <button
           type="button"
@@ -244,7 +272,31 @@ export default function FthGrowthAIProspectDiscovery() {
       </div>
 
       {error && <div role="alert" className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">{error}</div>}
-      {notice && <div role="status" className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">{notice}</div>}
+      {notice && <div role="status" className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm leading-6 text-emerald-200">{notice}</div>}
+      {diagnostics && (
+        <div className="mt-4 rounded-2xl border border-slate-700 bg-slate-950 p-4">
+          <h4 className="font-bold text-white">Search report</h4>
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[
+              ["Web results", diagnostics.webResultsReturned],
+              ["Public social URLs", diagnostics.supportedSocialUrls],
+              ["Forex-related results", diagnostics.forexRelevantResults],
+              ["Qualified prospects", diagnostics.qualifiedProspects],
+              ["New saved", diagnostics.newCandidatesSaved],
+              ["Already recorded", diagnostics.duplicatesSkipped],
+              ["Promotions skipped", diagnostics.promotionalResultsSkipped],
+              ["X replies scanned", diagnostics.xRepliesSeen],
+            ].map(([label, value]) => (
+              <div key={String(label)} className="rounded-xl border border-slate-800 bg-slate-900 p-3">
+                <p className="text-xl font-black text-white">{value}</p>
+                <p className="mt-1 text-xs text-slate-400">{label}</p>
+              </div>
+            ))}
+          </div>
+          {!diagnostics.xApiConfigured && <p className="mt-3 text-xs leading-5 text-amber-300">Direct X comment/reply scanning is not connected yet. Add X_API_BEARER_TOKEN in Vercel Production and provide educator handles to scan conversations under those accounts.</p>}
+          {diagnostics.xApiError && <p className="mt-3 text-xs leading-5 text-rose-300">X API note: {diagnostics.xApiError}</p>}
+        </div>
+      )}
 
       <div className="mt-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -270,7 +322,12 @@ export default function FthGrowthAIProspectDiscovery() {
                       <span className="rounded-full border border-slate-700 px-2 py-1 text-[11px] text-slate-300">{TYPE_LABELS[candidate.prospect_type]}</span>
                       <span className="rounded-full border border-slate-700 px-2 py-1 text-[11px] text-slate-300">{INTEREST_LABELS[candidate.product_interest]}</span>
                     </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      {candidate.audience_category && <span className="rounded-full border border-slate-700 px-2 py-1 text-[11px] text-slate-300">{AUDIENCE_LABELS[candidate.audience_category]}</span>}
+                      <span className="rounded-full bg-lime-400/10 px-2 py-1 text-[11px] font-bold text-lime-300">Forex relevance: {candidate.audience_score ?? "—"}/100</span>
+                    </div>
                     <p className="mt-2 text-sm leading-6 text-slate-300">{candidate.relevance_reason}</p>
+                    {candidate.evidence_signals && candidate.evidence_signals.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{candidate.evidence_signals.map((signal) => <span key={signal} className="rounded-lg bg-slate-800 px-2 py-1 text-[11px] text-slate-300">{signal}</span>)}</div>}
                     <p className="mt-2 text-xs text-slate-500">Signal: {candidate.intent_signal.replaceAll("_", " ")}</p>
                     <a href={candidate.source_url} target="_blank" rel="noreferrer" className="mt-2 inline-block break-all text-xs font-semibold text-lime-300 underline underline-offset-2">
                       Source: {candidate.source_title || candidate.source_url}
@@ -313,7 +370,7 @@ export default function FthGrowthAIProspectDiscovery() {
         )}
       </div>
       <p className="mt-5 text-xs leading-5 text-slate-500">
-        A result is only a possible customer, not a confirmed buyer. The search does not collect private phone numbers or send messages. People share their number by registering on the FTH website and choosing to be contacted.
+        A forex-audience result is not proof that the person trades or intends to buy. This system keeps public source evidence, does not collect private contact details, and does not send messages. Obtain explicit opt-in before WhatsApp or email marketing.
       </p>
     </section>
   );

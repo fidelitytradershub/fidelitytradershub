@@ -571,7 +571,7 @@ export default function FthLeadCentre() {
       </div>
 
       <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm leading-6 text-amber-100">
-        <strong>Live on fidelitytradershub.com:</strong> FTH admins can search public posts and review potential customers here. Results are possible customers, not confirmed buyers. Messages are not sent automatically. A phone number collected during registration does not by itself authorize promotional contact; WhatsApp and email marketing require separate, explicit opt-in.
+        <strong>Preview only:</strong> we're testing public prospect search and AI-written replies here. This version is not yet live on fidelitytradershub.com, and it does not send messages automatically. People share their phone number when they register on the FTH website and agree to be contacted.
       </div>
 
       <FthGrowthAIProspectDiscovery />
