@@ -31,3 +31,34 @@ The prospect list displays the latest 300 leads, while the KPI counts use exact 
 ## Not included yet
 
 This release does **not** automatically search X/TikTok/WhatsApp, scrape phone numbers, send DMs, or deliver bulk messages. Those capabilities need separate approved platform integrations and consent-aware workflows. It also does not yet auto-create a lead when someone claims the free journal on the public website. That should be a follow-on integration using the site's registration event and campaign tracking.
+
+## Hybrid AI message workflow
+
+This phase adds an AI-assisted review workbench inside **Admin → AI Lead Centre**:
+
+1. Add a prospect using a public social profile/post URL, or record a person's voluntarily supplied contact details and the matching opt-in.
+2. Select the prospect, a permitted channel and a message purpose. For public replies and all replies/follow-ups, paste the public post or conversation context.
+3. The server verifies the signed-in admin and checks channel permission before calling the OpenAI API.
+4. AI returns a cautious qualification score, a recommended product category and a concise message draft. The draft is saved with status `draft`.
+5. An FTH admin can edit and save the wording, approve it or reject it.
+6. After approval, copy the message and send it yourself on the chosen platform. Only then select **I sent this manually** and confirm. This records the manually completed action; the website does not send the message.
+
+**No automated messages are sent.** A draft or an approval does not count as outreach. The system records a send only after an admin confirms that the message was manually sent. WhatsApp and email drafts are blocked unless the prospect has the respective contact detail and an explicit opt-in recorded. Public social drafts require a public social source URL and user-supplied post context.
+
+### Required environment variable for AI drafting
+
+The AI drafting route requires an OpenAI API key stored server-side in Vercel:
+
+- In the Vercel project **fidelitytradershub-frontend**, open **Settings → Environment Variables**.
+- Add `OPENAI_API_KEY` and paste your own OpenAI API key as its value.
+- Set it for the **Production** environment (and Preview too, only if you want to test draft generation in preview deployments).
+- Optionally add `OPENAI_MODEL` with value `gpt-4.1-mini`. The route uses that model by default when the variable is omitted.
+- Redeploy the frontend after saving the variable.
+
+Do not name the secret `NEXT_PUBLIC_OPENAI_API_KEY`, do not put it in browser code, and do not paste it into chat or GitHub. API usage may incur charges in your OpenAI account; review its usage and billing limits.
+
+### Privacy and current limitations
+
+The AI request uses the prospect's name/public handle, source, public source URL, declared product interest, pipeline status and the public/conversation context entered by an admin. It does not send the stored phone number, email address or consent note to OpenAI. Do not paste private messages, passwords, financial account details or sensitive personal information into the context field.
+
+Automated discovery of public buying-intent posts, automatic social replies, WhatsApp Business sending, email delivery and automatic free-journal registration attribution are not part of this phase. They require separate platform/provider connections and permission-aware implementation. The current workflow is intentionally human-approved and manually sent.
