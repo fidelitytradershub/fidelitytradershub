@@ -32,7 +32,7 @@ const CHANNEL_LABELS: Record<OutreachChannel, string> = {
 function whatsappNumber(value: string | null): string | null {
   if (!value) return null;
   const trimmed = value.trim();
-  let digits = trimmed.replace(/\\D/g, "");
+  let digits = trimmed.replace(/\D/g, "");
   if (trimmed.startsWith("00")) digits = digits.slice(2);
   // Convert a standard Nigerian local mobile number to international format.
   if (digits.length === 11 && digits.startsWith("0")) digits = "234" + digits.slice(1);
