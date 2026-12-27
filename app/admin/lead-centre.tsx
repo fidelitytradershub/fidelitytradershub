@@ -539,7 +539,9 @@ export default function FthLeadCentre() {
   const metrics = [
     { label: "People found", value: counts.discovered, helper: "Saved in your list", tone: "text-white" },
     { label: "People contacted", value: counts.contacted, helper: "Outreach recorded", tone: "text-blue-300" },
-    { label: "Website registrations", value: counts.registered, helper: "People who signed up", tone: "text-emerald-300" },
+    { label: "Website registrations", value: counts.registered, helper: "Verified signups", tone: "text-emerald-300" },
+    { label: "Free journals activated", value: counts.journalClaims, helper: "30-day rewards granted", tone: "text-emerald-300" },
+    { label: "Community joins", value: counts.whatsappJoins, helper: "WhatsApp joins recorded", tone: "text-green-300" },
     { label: "Paying customers", value: counts.purchases, helper: "Purchases recorded", tone: "text-amber-300" },
   ];
 
@@ -595,7 +597,7 @@ export default function FthLeadCentre() {
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {metrics.map((metric) => (
           <div key={metric.label} className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
             <p className="text-xs font-bold uppercase tracking-wide text-slate-400">{metric.label}</p>
