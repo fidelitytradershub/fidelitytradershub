@@ -281,7 +281,7 @@ export default function TradeJournalPage() {
           year: "numeric",
         })
       : null;
-    const communityInvite = process.env.NEXT_PUBLIC_FTH_COMMUNITY_INVITE_URL;
+    const communityInvite = process.env.NEXT_PUBLIC_FTH_COMMUNITY_INVITE_URL || "https://chat.whatsapp.com/F00u9rV9jx26kLTmyJtLtB";
 
     return (
       <main className="min-h-screen bg-[#07111f] px-4 py-5 text-white sm:px-6 sm:py-8">

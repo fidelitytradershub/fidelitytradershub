@@ -70,7 +70,7 @@ Apply this migration after the Lead Centre and prospect-discovery migrations:
 
 `supabase/migrations/20261227095100_fth_growth_journal_trial.sql`
 
-The journal welcome banner reads the community invite from `NEXT_PUBLIC_FTH_COMMUNITY_INVITE_URL`. Set that variable to the official FTH community invite in Vercel when the group link is ready; do not use an assumed or placeholder link.
+The journal welcome banner uses the official FTH WhatsApp Community invite supplied by FTH as its default. `NEXT_PUBLIC_FTH_COMMUNITY_INVITE_URL` can optionally override that default if the invite changes; configure the new value in Vercel and redeploy.
 
 ## Cost and usage
 
