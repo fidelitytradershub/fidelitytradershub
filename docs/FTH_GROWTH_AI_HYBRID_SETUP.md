@@ -31,6 +31,7 @@ Set these in the Vercel project that deploys the FTH Next.js website:
 | `CRON_SECRET` | Required for scheduled discovery | Random secret of at least 16 characters used to authenticate Vercel's scheduled request. Never commit it to Git or share it in chat. |
 | `X_API_BEARER_TOKEN` | Optional for X replies | Server-side X developer bearer token for searching public replies under selected forex educator posts. |
 | `FTH_X_INFLUENCER_HANDLES` | Optional for X replies | Up to three comma-separated public X usernames used by the daily scheduled search. |
+| `YOUTUBE_API_KEY` | Optional for YouTube comments | Server-side Google API key with YouTube Data API v3 enabled. Used to read public comments on relevant videos. |
 
 Keep `OPENAI_API_KEY` server-side. Do not add a `NEXT_PUBLIC_` prefix, commit the key to Git, or paste it into source files.
 
