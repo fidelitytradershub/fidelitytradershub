@@ -99,6 +99,7 @@ export default function FthGrowthAIProspectDiscovery() {
     const { data, error: loadError } = await supabase
       .from("fth_growth_prospect_candidates")
       .select("*")
+      .eq("platform", "x")
       .order("created_at", { ascending: false })
       .limit(40);
     if (loadError) {
@@ -117,7 +118,7 @@ export default function FthGrowthAIProspectDiscovery() {
 
   async function discoverProspects() {
     if (query.trim().length < 12) {
-      setError("Describe the type of forex trader or public signal you want to find.");
+      setError("Describe the X forex audience you want to discover.");
       return;
     }
 
@@ -142,7 +143,7 @@ export default function FthGrowthAIProspectDiscovery() {
         | { message?: string; error?: string; diagnostics?: SearchDiagnostics }
         | null;
       if (!response.ok || !payload) throw new Error(payload?.error || "Prospect discovery failed.");
-      setNotice(payload.message || "Public prospect discovery completed.");
+      setNotice(payload.message || "X audience discovery completed.");
       setDiagnostics(payload.diagnostics ?? null);
       await loadCandidates();
     } catch (reason) {
