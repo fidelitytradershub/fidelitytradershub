@@ -76,6 +76,7 @@ const AUDIENCE_LABELS: Record<AudienceCategory, string> = {
 const SOURCE_BY_PLATFORM: Record<Platform, string> = {
   x: "x",
   reddit: "other",
+  youtube: "youtube",
   instagram: "instagram",
   facebook: "facebook",
   tiktok: "tiktok",
