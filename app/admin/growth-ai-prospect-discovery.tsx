@@ -32,6 +32,8 @@ type SearchDiagnostics = {
   forexRelevantResults: number; promotionalResultsSkipped: number; qualifiedProspects: number;
   newCandidatesSaved: number; duplicatesSkipped: number; xApiConfigured: boolean; xTargetAccounts: number;
   xAccountsChecked: number; xPostsChecked: number; xRepliesSeen: number; xRepliesSkipped: number; xApiError: string | null;
+  youtubeApiConfigured: boolean; youtubeVideoSourcesFound: number; youtubeVideosScanned: number;
+  youtubeCommentsScanned: number; youtubeCommentersQualified: number; youtubeCommentsSkipped: number; youtubeApiError: string | null;
 };
 
 const PLATFORM_LABELS: Record<Platform, string> = {

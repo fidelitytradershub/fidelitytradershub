@@ -190,9 +190,10 @@ The admin can also enter up to three handles during a manual search. When config
 
 If X API credentials are not configured, broad public-web discovery continues to work, but direct reply scanning is shown as unavailable in the search report.
 
-Apply the new migration after the existing FTH Growth AI prospect-discovery migration:
+Apply these migrations after the existing FTH Growth AI prospect-discovery migration, in order:
 
-`supabase/migrations/20261227100000_fth_broader_forex_audience_discovery.sql`
+1. `supabase/migrations/20261227100000_fth_broader_forex_audience_discovery.sql`
+2. `supabase/migrations/20261227103000_fth_candidate_evidence_links.sql`
 
 
 ### YouTube video-comment discovery
