@@ -129,7 +129,7 @@ function scoreForexAudience(text: string, pageKind: "profile" | "post" | "commun
     evidence.push("Public post contains a forex-related conversation signal");
   }
   if (pageKind === "community") {
-    score += 30;
+    score += 35;
     evidence.push("Public page is a trading-related community");
   }
   if (DIRECT_FOREX_IDENTITY.test(text)) {
@@ -371,6 +371,7 @@ export async function POST(request: Request) {
     const envHandles = (process.env.FTH_X_INFLUENCER_HANDLES || "").split(",");
     const inputHandles = typeof body.influencerHandles === "string" ? body.influencerHandles.split(",") : [];
     const handles = [...new Set((inputHandles.length ? inputHandles : envHandles).map(cleanXHandle).filter(Boolean))].slice(0, 3);
+    const auditQuery = query + (handles.length ? " | X audience targets: " + handles.join(",") : "");
 
     if (isCronRequest) {
       const utcDayStart = new Date();
@@ -378,7 +379,7 @@ export async function POST(request: Request) {
       const { data: previousRuns, error: previousRunsError } = await userClient
         .from("fth_growth_discovery_runs")
         .select("id")
-        .eq("search_query", query)
+        .eq("search_query", auditQuery)
         .gte("created_at", utcDayStart.toISOString())
         .limit(1);
       if (previousRunsError) return jsonError("Could not verify today's scheduled discovery run.", 503);
@@ -476,7 +477,6 @@ export async function POST(request: Request) {
       }
     }
 
-    const auditQuery = query + (handles.length ? " | X audience targets: " + handles.join(",") : "");
     const { data: run, error: runError } = await userClient
       .from("fth_growth_discovery_runs")
       .insert({

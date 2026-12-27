@@ -156,7 +156,10 @@ export default function FthGrowthAIProspectDiscovery() {
 
       const note = [
         "Discovered through FTH Growth AI public web research.",
-        `Research signal: ${candidate.relevance_reason}`,
+        "Audience category: " + (candidate.audience_category || "forex conversation"),
+        "Audience score: " + (candidate.audience_score ?? "not scored"),
+        "Evidence: " + (candidate.evidence_signals || []).join("; "),
+        "Research signal: " + candidate.relevance_reason,
         "No direct contact permission is recorded. Use only a permitted public engagement route or obtain opt-in before WhatsApp/email marketing.",
       ].join("\n");
 
@@ -293,7 +296,7 @@ export default function FthGrowthAIProspectDiscovery() {
               </div>
             ))}
           </div>
-          {!diagnostics.xApiConfigured && <p className="mt-3 text-xs leading-5 text-amber-300">Direct X reply scanning is not connected yet. Add X_API_BEARER_TOKEN in Vercel Production and provide up to three educator handles. X recent search covers the last seven days.</p>}
+          {(!diagnostics.xApiConfigured || diagnostics.xTargetAccounts === 0) && <p className="mt-3 text-xs leading-5 text-amber-300">Direct X reply scanning is not connected yet. Add X_API_BEARER_TOKEN in Vercel Production and provide up to three educator handles. X recent search covers the last seven days.</p>}
           {diagnostics.xApiError && <p className="mt-3 text-xs leading-5 text-rose-300">X API note: {diagnostics.xApiError}</p>}
         </div>
       )}
