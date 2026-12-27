@@ -232,8 +232,8 @@ async function discoverXPublicPosts(
     url.searchParams.set("query", buildXSearchQuery());
     url.searchParams.set("max_results", "100");
     url.searchParams.set("sort_order", "relevancy");
-    url.searchParams.set("post.fields", "author_id,created_at,conversation_id,in_reply_to_user_id,text");
-    url.searchParams.set("expansions", "author_id");
+    url.searchParams.set("post.fields", "author_id,created_at,conversation_id,text");
+    url.searchParams.set("expansions", "author_id,in_reply_to_user_id,referenced_posts");
     url.searchParams.set("user.fields", "username,name,description,location");
     if (nextToken) url.searchParams.set("next_token", nextToken);
 
@@ -332,8 +332,8 @@ async function discoverXReplies(handles: string[], bearerToken: string) {
       replyUrl.searchParams.set("query", "to:" + target.username + " -from:" + target.username + " -is:retweet");
       replyUrl.searchParams.set("max_results", "100");
       replyUrl.searchParams.set("sort_order", "relevancy");
-      replyUrl.searchParams.set("post.fields", "author_id,created_at,conversation_id,in_reply_to_user_id,referenced_posts,text");
-      replyUrl.searchParams.set("expansions", "author_id");
+      replyUrl.searchParams.set("post.fields", "author_id,created_at,conversation_id,text");
+      replyUrl.searchParams.set("expansions", "author_id,in_reply_to_user_id,referenced_posts");
       replyUrl.searchParams.set("user.fields", "username,name,description,location");
       const replyPayload = await xApiRequest(replyUrl, bearerToken);
       const replies = Array.isArray(replyPayload.data) ? replyPayload.data.filter(isRecord) : [];
