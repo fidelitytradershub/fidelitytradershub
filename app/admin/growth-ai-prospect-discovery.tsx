@@ -322,7 +322,7 @@ export default function FthGrowthAIProspectDiscovery() {
           <div className="mt-3 rounded-xl border border-slate-800 bg-slate-950 p-5 text-sm text-slate-400">Loading candidate queue...</div>
         ) : candidates.length === 0 ? (
           <div className="mt-3 rounded-xl border border-dashed border-slate-700 bg-slate-950/60 p-5 text-sm leading-6 text-slate-400">
-            No people found yet. Select “Find potential customers” to search public posts.
+            No people found yet. Select “Find forex audience” to search X public posts and replies.
           </div>
         ) : (
           <div className="mt-3 space-y-3">
@@ -348,7 +348,7 @@ export default function FthGrowthAIProspectDiscovery() {
                         Public profile: {candidate.display_name}
                       </a>
                       {candidate.source_evidence_url && <a href={candidate.source_evidence_url} target="_blank" rel="noreferrer" className="break-all text-cyan-300 underline underline-offset-2">
-                        Comment evidence: {candidate.source_title || "Open original comment"}
+                        Post/reply evidence: {candidate.source_title || "Open original X post or reply"}
                       </a>}
                     </div>
                   </div>
