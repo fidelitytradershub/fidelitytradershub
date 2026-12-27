@@ -78,7 +78,13 @@ function classifyProspect(url: string, platform: Platform, title: string, descri
   const hasTradingViewSignal = /tradingview/.test(text);
   const hasToolSignal = /forex trading tools?|trading journal|charting platform/.test(text);
   const hasForexSignal = /forex|fx trader|currency trader|foreign exchange/.test(text);
+  const promotionalSignal =
+    /(click|tap).{0,25}(link|bio)|link in bio|use (my|our) (code|referral)|discount code|promo code|sign up now|register now|join (my|our|the) (prop firm|challenge|team)|we offer|our prop firm|instant funded account|funded accounts? (available|starting|from)|limited[- ]time offer|buy now|dm me|message me|apply now|book a call/.test(text);
+  const buyerIntentSignal =
+    /looking for|seeking|need|recommend|which (prop|firm|account|platform)|anyone tried|where can i|how do i|can someone|does anyone|any suggestions|any recommendations|is there (a|any)|compare|alternatives|want to get funded|trying to get funded|trying to find|looking to subscribe/.test(text);
 
+  if (promotionalSignal) return null;
+  if (!buyerIntentSignal) return null;
   if (!hasPropSignal && !hasTradingViewSignal && !hasToolSignal) return null;
   if (!hasForexSignal && !hasPropSignal && !hasTradingViewSignal) return null;
   if (!isPublicPostOrProfile(url, platform)) return null;
