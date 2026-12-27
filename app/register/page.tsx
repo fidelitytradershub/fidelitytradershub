@@ -69,11 +69,16 @@ export default function RegisterPage() {
     ).trim().toLowerCase();
     const sourceAliases: Record<string, string> = {
       twitter: "x",
+      "twitter.com": "x",
       "x.com": "x",
       tiktok: "tiktok",
+      "tiktok.com": "tiktok",
       instagram: "instagram",
+      "instagram.com": "instagram",
       facebook: "facebook",
+      "facebook.com": "facebook",
       youtube: "youtube",
+      "youtube.com": "youtube",
       reddit: "reddit",
       whatsapp: "whatsapp",
       referral: "referral",
