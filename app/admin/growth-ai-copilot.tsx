@@ -71,7 +71,7 @@ export default function FthGrowthAICopilot({ leads, onOutreachLogged }: Props) {
 
   async function generateDraft() {
     if (!selectedLead || !channels.includes(channel)) {
-      setError("Select a prospect with a permitted contact route before generating a message.");
+      setError("Select a person and a contact method they have agreed to use.");
       return;
     }
 
@@ -133,7 +133,7 @@ export default function FthGrowthAICopilot({ leads, onOutreachLogged }: Props) {
     setNotice("");
     try {
       await onOutreachLogged(selectedLead.id, channel);
-      setNotice("Log attempt completed. Check the Lead Centre activity list to confirm; Growth AI did not send the message.");
+      setNotice("Activity saved. The AI prepared the reply; it did not send it.");
     } finally {
       setLogging(false);
     }
@@ -143,20 +143,20 @@ export default function FthGrowthAICopilot({ leads, onOutreachLogged }: Props) {
     <section className="rounded-3xl border border-slate-800 bg-slate-900 p-5 sm:p-7">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-3xl">
-          <p className="text-xs font-black uppercase tracking-[.18em] text-lime-300">Hybrid assistant · Human approval required</p>
-          <h3 className="mt-2 text-2xl font-black text-white">Growth AI Follow-up Copilot</h3>
+          <p className="text-xs font-black uppercase tracking-[.18em] text-lime-300">Step 2 · Follow up with interested people</p>
+          <h3 className="mt-2 text-2xl font-black text-white">AI message helper</h3>
           <p className="mt-2 text-sm leading-6 text-slate-300">
-            Choose a prospect and a permitted channel. AI prepares the next step and message; your team reviews, edits and sends it.
+            Choose a person who has shown interest. AI writes a personal reply for you to review. You send it yourself.
           </p>
         </div>
         <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-200">
-          No automatic sending
+          You approve and send
         </div>
       </div>
 
       <div className="mt-5 grid gap-4 lg:grid-cols-2">
         <label className="block text-sm font-semibold text-slate-300">
-          Prospect
+          Person
           <select
             value={selectedLeadId}
             onChange={(event) => {
@@ -178,7 +178,7 @@ export default function FthGrowthAICopilot({ leads, onOutreachLogged }: Props) {
         </label>
 
         <label className="block text-sm font-semibold text-slate-300">
-          Approved contact route
+          Where may we contact them?
           <select
             value={channel}
             onChange={(event) => {
@@ -197,7 +197,7 @@ export default function FthGrowthAICopilot({ leads, onOutreachLogged }: Props) {
         </label>
 
         <label className="block text-sm font-semibold text-slate-300 lg:col-span-2">
-          Conversation context <span className="font-normal text-slate-500">(optional — do not enter contact details or sensitive information)</span>
+          What did this person ask? <span className="font-normal text-slate-500">(optional — do not enter contact details or sensitive information)</span>
           <textarea
             value={context}
             onChange={(event) => setContext(event.target.value.slice(0, 1200))}
@@ -208,7 +208,7 @@ export default function FthGrowthAICopilot({ leads, onOutreachLogged }: Props) {
         </label>
 
         <label className="block text-sm font-semibold text-slate-300 lg:col-span-2">
-          Confirmed offer details <span className="font-normal text-slate-500">(optional — enter only verified prices or terms)</span>
+          What offer details are confirmed? <span className="font-normal text-slate-500">(optional — enter only verified prices or terms)</span>
           <input
             value={offerDetails}
             onChange={(event) => setOfferDetails(event.target.value.slice(0, 600))}
@@ -220,7 +220,7 @@ export default function FthGrowthAICopilot({ leads, onOutreachLogged }: Props) {
 
       {!channels.length && selectedLead && (
         <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm leading-6 text-amber-100">
-          No permitted route is recorded for this prospect. Ask them to opt in through an FTH form before WhatsApp or email marketing, or add a public social post link for a public reply.
+          We do not have permission to contact this person on WhatsApp or email. They must first share their details and agree to receive messages through an FTH form. A public reply is only available when their original public post is linked.
         </div>
       )}
 
@@ -234,7 +234,7 @@ export default function FthGrowthAICopilot({ leads, onOutreachLogged }: Props) {
           disabled={generating || !selectedLead || !channels.includes(channel)}
           className="rounded-xl bg-lime-400 px-5 py-3 text-sm font-black text-slate-950 hover:bg-lime-300 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {generating ? "Preparing message..." : "Generate AI follow-up"}
+          {generating ? "Preparing message..." : "Write my reply"}
         </button>
         <span className="self-center text-xs text-slate-500">Contact details are checked on the server and are not sent to the AI model.</span>
       </div>
@@ -264,9 +264,9 @@ export default function FthGrowthAICopilot({ leads, onOutreachLogged }: Props) {
             disabled={logging || !draft.trim()}
             className="mt-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm font-bold text-emerald-200 hover:bg-emerald-500/15 disabled:opacity-50"
           >
-            {logging ? "Logging activity..." : "I sent this — log outreach"}
+            {logging ? "Logging activity..." : "I sent this — save activity"}
           </button>
-          <p className="mt-2 text-xs leading-5 text-slate-500">Use this only after you have actually sent the message yourself. This button records the activity; it does not send anything.</p>
+          <p className="mt-2 text-xs leading-5 text-slate-500">Click this only after you have sent the message. It records the activity; it does not send anything.</p>
         </div>
       )}
     </section>
