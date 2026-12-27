@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 
-type Platform = "x" | "reddit" | "youtube" | "instagram" | "facebook" | "tiktok" | "website" | "other";
+type Platform = "x" | "reddit" | "legacyPlatformnstagram" | "facebook" | "tiktok" | "website" | "other";
 type ProspectType = "individual_trader" | "forex_interested_person" | "creator_or_educator" | "trading_community";
 type ProductInterest = "prop_firm" | "tradingview" | "both" | "unknown";
 type CandidateStatus = "pending_review" | "added_to_leads" | "dismissed";
@@ -28,19 +28,24 @@ type Candidate = {
 };
 
 type SearchDiagnostics = {
-  webResultsReturned: number; supportedSocialUrls: number; publicProfilesOrPosts: number;
-  forexRelevantResults: number; promotionalResultsSkipped: number; qualifiedProspects: number;
-  newCandidatesSaved: number; duplicatesSkipped: number; xApiConfigured: boolean; xTargetAccounts: number;
-  xAccountsChecked: number; xPostsChecked: number; xRepliesSeen: number; xRepliesSkipped: number; xApiError: string | null;
-  youtubeApiConfigured: boolean; youtubeVideoSourcesFound: number; youtubeVideosScanned: number;
-  youtubeCommentsScanned: number; youtubeCommentersQualified: number; youtubeCommentsSkipped: number; youtubeApiError: string | null;
+  xPostsReturned: number;
+  xProfilesIdentified: number;
+  xForexPostsMatched: number;
+  xPromotionalPostsSkipped: number;
+  xAccountsChecked: number;
+  xRepliesScanned: number;
+  xRepliesSkipped: number;
+  xProspectsQualified: number;
+  newCandidatesSaved: number;
+  duplicatesSkipped: number;
+  monitoredAccounts: string[];
+  xApiErrors: string[];
 };
 
 const PLATFORM_LABELS: Record<Platform, string> = {
   x: "X",
   reddit: "Reddit",
-  youtube: "YouTube",
-  instagram: "Instagram",
+  legacyPlatformnstagram: "Instagram",
   facebook: "Facebook",
   tiktok: "TikTok",
   website: "Web",
@@ -68,8 +73,7 @@ const AUDIENCE_LABELS: Record<AudienceCategory, string> = {
 const SOURCE_BY_PLATFORM: Record<Platform, string> = {
   x: "x",
   reddit: "other",
-  youtube: "youtube",
-  instagram: "instagram",
+  legacyPlatformnstagram: "instagram",
   facebook: "facebook",
   tiktok: "tiktok",
   website: "other",
@@ -78,7 +82,7 @@ const SOURCE_BY_PLATFORM: Record<Platform, string> = {
 
 export default function FthGrowthAIProspectDiscovery() {
   const [query, setQuery] = useState(
-    "Find Nigerian forex-interested people: public forex trader profiles, people posting or discussing forex, people commenting in public forex conversations, and people engaging with forex educators. Include forex learning, chart analysis, XAUUSD, GBPUSD, price action, trading setups and trading psychology. Do not require them to be ready to buy. Exclude vendors, advertisements, referral promotions and spam."
+    "Find Nigerian forex-interested people on X: public profiles, original posts and replies about forex, chart analysis, XAUUSD, GBPUSD, price action, trading setups and trading psychology. Do not require them to be ready to buy. Exclude vendors, advertisements, referral promotions and spam."
   );
   const [influencerHandles, setInfluencerHandles] = useState("");
   const [diagnostics, setDiagnostics] = useState<SearchDiagnostics | null>(null);
@@ -158,7 +162,7 @@ export default function FthGrowthAIProspectDiscovery() {
       if (authError || !authData.user) throw new Error("Your admin session has expired. Sign in again.");
 
       const note = [
-        "Discovered through FTH Growth AI public web research.",
+        "Discovered through FTH Growth AI X public conversation research.",
         "Audience category: " + (candidate.audience_category || "forex conversation"),
         "Audience score: " + (candidate.audience_score ?? "not scored"),
         "Evidence: " + (candidate.evidence_signals || []).join("; "),
@@ -230,7 +234,7 @@ export default function FthGrowthAIProspectDiscovery() {
           <p className="text-xs font-black uppercase tracking-[.18em] text-lime-300">FTH customer finder</p>
           <h3 className="mt-2 text-2xl font-black text-white">Find forex-interested people</h3>
           <p className="mt-2 text-sm leading-6 text-slate-300">
-            Find people who identify with forex, discuss charts and trading, or participate in public forex conversations. They do not need to be ready to buy.
+            X is the only discovery source for this release. Find people with forex-related profiles, original posts and public replies. They do not need to be ready to buy.
           </p>
         </div>
         <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-200">
@@ -239,14 +243,14 @@ export default function FthGrowthAIProspectDiscovery() {
       </div>
 
       <label className="mt-5 block text-sm font-semibold text-slate-300">
-        Which forex audience should we find?
+        Which forex audience should we find on X?
         <textarea
           value={query}
           onChange={(event) => setQuery(event.target.value.slice(0, 450))}
           rows={3}
           maxLength={450}
           className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm leading-6 text-white placeholder:text-slate-500"
-          placeholder="Find people with public forex-related profiles, posts and conversations."
+          placeholder="Find people on X discussing forex, currencies, charts and trading."
         />
       </label>
 
@@ -255,7 +259,7 @@ export default function FthGrowthAIProspectDiscovery() {
         <input value={influencerHandles} onChange={(event) => setInfluencerHandles(event.target.value.slice(0, 180))} maxLength={180}
           placeholder="Enter up to 3 X usernames, separated by commas (without @)"
           className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white placeholder:text-slate-500" />
-        <span className="mt-1 block text-xs font-normal leading-5 text-slate-400">Direct reply discovery needs an X API Bearer Token in Vercel Production. It searches replies from the last seven days. Without the token, FTH searches indexed public web results only.</span>
+        <span className="mt-1 block text-xs font-normal leading-5 text-slate-400">The main X search checks recent public posts from the last seven days. Add up to three forex educator usernames to also inspect replies under those accounts. X API access is required for both search paths.</span>
       </label>
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -275,7 +279,7 @@ export default function FthGrowthAIProspectDiscovery() {
         >
           Refresh candidates
         </button>
-        <span className="text-xs text-slate-400">Manual search is available now. Daily search is scheduled for 09:00 Nigeria time and runs automatically once CRON_SECRET and SUPABASE_SERVICE_ROLE_KEY are configured in Vercel Production. It saves public-source candidates only; it never sends messages.</span>
+        <span className="text-xs text-slate-400">Manual X search is available once X_API_BEARER_TOKEN is configured. Daily X discovery is scheduled for 09:00 Nigeria time and also requires CRON_SECRET and SUPABASE_SERVICE_ROLE_KEY in Vercel Production. It saves public X profiles and evidence links only; it never sends messages.</span>
       </div>
 
       {error && <div role="alert" className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">{error}</div>}
@@ -285,17 +289,16 @@ export default function FthGrowthAIProspectDiscovery() {
           <h4 className="font-bold text-white">Search report</h4>
           <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
-              ["Web results", diagnostics.webResultsReturned],
-              ["Public social URLs", diagnostics.supportedSocialUrls],
-              ["Forex-related results", diagnostics.forexRelevantResults],
-              ["Qualified prospects", diagnostics.qualifiedProspects],
-              ["New saved", diagnostics.newCandidatesSaved],
-              ["Already recorded", diagnostics.duplicatesSkipped],
-              ["Promotions skipped", diagnostics.promotionalResultsSkipped],
-              ["X replies scanned", diagnostics.xRepliesSeen],
-              ["YouTube videos scanned", diagnostics.youtubeVideosScanned],
-              ["YouTube comments scanned", diagnostics.youtubeCommentsScanned],
-              ["YouTube commenters qualified", diagnostics.youtubeCommentersQualified],
+              ["X posts returned", diagnostics.xPostsReturned],
+              ["X profiles identified", diagnostics.xProfilesIdentified],
+              ["Forex posts matched", diagnostics.xForexPostsMatched],
+              ["Replies under selected accounts", diagnostics.xRepliesScanned],
+              ["Qualified people", diagnostics.xProspectsQualified],
+              ["New candidates saved", diagnostics.newCandidatesSaved],
+              ["Duplicates skipped", diagnostics.duplicatesSkipped],
+              ["Promotional posts skipped", diagnostics.xPromotionalPostsSkipped],
+              ["Selected accounts checked", diagnostics.xAccountsChecked],
+              ["Replies skipped", diagnostics.xRepliesSkipped],
             ].map(([label, value]) => (
               <div key={String(label)} className="rounded-xl border border-slate-800 bg-slate-900 p-3">
                 <p className="text-xl font-black text-white">{value}</p>
@@ -303,10 +306,8 @@ export default function FthGrowthAIProspectDiscovery() {
               </div>
             ))}
           </div>
-          {(!diagnostics.xApiConfigured || diagnostics.xTargetAccounts === 0) && <p className="mt-3 text-xs leading-5 text-amber-300">Direct X reply scanning is not connected yet. Add X_API_BEARER_TOKEN in Vercel Production and provide up to three educator handles. X recent search covers the last seven days.</p>}
-          {diagnostics.xApiError && <p className="mt-3 text-xs leading-5 text-rose-300">X API note: {diagnostics.xApiError}</p>}
-          {!diagnostics.youtubeApiConfigured && <p className="mt-3 text-xs leading-5 text-amber-300">YouTube comment extraction is not connected yet. Add YOUTUBE_API_KEY in Vercel (server-side) to turn relevant videos into actual commenter profiles.</p>}
-          {diagnostics.youtubeApiError && <p className="mt-3 text-xs leading-5 text-rose-300">YouTube API note: {diagnostics.youtubeApiError}</p>}
+          {diagnostics.monitoredAccounts.length > 0 && <p className="mt-3 text-xs leading-5 text-slate-400">Monitored X accounts: {diagnostics.monitoredAccounts.map((handle) => "@" + handle).join(", ")}</p>}
+          {diagnostics.xApiErrors.length > 0 && <div className="mt-3 space-y-1 text-xs leading-5 text-rose-300">{diagnostics.xApiErrors.map((message) => <p key={message}>X API note: {message}</p>)}</div>}
         </div>
       )}
 
