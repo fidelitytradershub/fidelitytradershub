@@ -193,3 +193,12 @@ If X API credentials are not configured, broad public-web discovery continues to
 Apply the new migration after the existing FTH Growth AI prospect-discovery migration:
 
 `supabase/migrations/20261227100000_fth_broader_forex_audience_discovery.sql`
+
+
+### YouTube video-comment discovery
+
+Relevant YouTube videos found in public web search are treated as source material, not people. When `YOUTUBE_API_KEY` is configured, FTH calls the YouTube Data API `commentThreads.list` method for up to three relevant public videos, reads public top-level comments and the replies returned with each thread, and saves the public commenter channel as the candidate profile when a channel URL or channel ID is available. The original comment is stored separately as source evidence. Comments that are obvious advertisements or referrals are skipped.
+
+Public YouTube video comments can be requested with an API key; retrieving comments on YouTube posts is currently limited to selected launch partners. Comment author channel fields may be absent, in which case that commenter is not added as a person. A relevant video audience does not prove each commenter is Nigerian or a trader. The dashboard preserves the comment as evidence and flags when a Nigerian location is not established.
+
+Configure `YOUTUBE_API_KEY` in Vercel Preview and Production as a server-side variable. Enable YouTube Data API v3 in the corresponding Google Cloud project, restrict the key to the YouTube Data API, and never use a `NEXT_PUBLIC_` prefix. Each `commentThreads.list` request costs one API quota unit; Google's default daily allocation for most non-search endpoints is 10,000 units, subject to project settings.

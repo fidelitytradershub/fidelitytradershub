@@ -15,6 +15,7 @@ type Candidate = {
   prospect_type: ProspectType;
   platform: Platform;
   source_url: string;
+  source_evidence_url?: string | null;
   source_title: string;
   product_interest: ProductInterest;
   intent_signal: string;
@@ -160,6 +161,7 @@ export default function FthGrowthAIProspectDiscovery() {
         "Audience score: " + (candidate.audience_score ?? "not scored"),
         "Evidence: " + (candidate.evidence_signals || []).join("; "),
         "Research signal: " + candidate.relevance_reason,
+        "Source evidence URL: " + (candidate.source_evidence_url || candidate.source_url),
         "No direct contact permission is recorded. Use only a permitted public engagement route or obtain opt-in before WhatsApp/email marketing.",
       ].join("\n");
 
@@ -289,6 +291,9 @@ export default function FthGrowthAIProspectDiscovery() {
               ["Already recorded", diagnostics.duplicatesSkipped],
               ["Promotions skipped", diagnostics.promotionalResultsSkipped],
               ["X replies scanned", diagnostics.xRepliesSeen],
+              ["YouTube videos scanned", diagnostics.youtubeVideosScanned],
+              ["YouTube comments scanned", diagnostics.youtubeCommentsScanned],
+              ["YouTube commenters qualified", diagnostics.youtubeCommentersQualified],
             ].map(([label, value]) => (
               <div key={String(label)} className="rounded-xl border border-slate-800 bg-slate-900 p-3">
                 <p className="text-xl font-black text-white">{value}</p>
@@ -298,6 +303,8 @@ export default function FthGrowthAIProspectDiscovery() {
           </div>
           {(!diagnostics.xApiConfigured || diagnostics.xTargetAccounts === 0) && <p className="mt-3 text-xs leading-5 text-amber-300">Direct X reply scanning is not connected yet. Add X_API_BEARER_TOKEN in Vercel Production and provide up to three educator handles. X recent search covers the last seven days.</p>}
           {diagnostics.xApiError && <p className="mt-3 text-xs leading-5 text-rose-300">X API note: {diagnostics.xApiError}</p>}
+          {!diagnostics.youtubeApiConfigured && <p className="mt-3 text-xs leading-5 text-amber-300">YouTube comment extraction is not connected yet. Add YOUTUBE_API_KEY in Vercel (server-side) to turn relevant videos into actual commenter profiles.</p>}
+          {diagnostics.youtubeApiError && <p className="mt-3 text-xs leading-5 text-rose-300">YouTube API note: {diagnostics.youtubeApiError}</p>}
         </div>
       )}
 
@@ -332,9 +339,14 @@ export default function FthGrowthAIProspectDiscovery() {
                     <p className="mt-2 text-sm leading-6 text-slate-300">{candidate.relevance_reason}</p>
                     {candidate.evidence_signals && candidate.evidence_signals.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{candidate.evidence_signals.map((signal) => <span key={signal} className="rounded-lg bg-slate-800 px-2 py-1 text-[11px] text-slate-300">{signal}</span>)}</div>}
                     <p className="mt-2 text-xs text-slate-500">Signal: {candidate.intent_signal.replaceAll("_", " ")}</p>
-                    <a href={candidate.source_url} target="_blank" rel="noreferrer" className="mt-2 inline-block break-all text-xs font-semibold text-lime-300 underline underline-offset-2">
-                      Source: {candidate.source_title || candidate.source_url}
-                    </a>
+                    <div className="mt-2 flex flex-wrap gap-3 text-xs font-semibold">
+                      <a href={candidate.source_url} target="_blank" rel="noreferrer" className="break-all text-lime-300 underline underline-offset-2">
+                        Public profile: {candidate.display_name}
+                      </a>
+                      {candidate.source_evidence_url && <a href={candidate.source_evidence_url} target="_blank" rel="noreferrer" className="break-all text-cyan-300 underline underline-offset-2">
+                        Comment evidence: {candidate.source_title || "Open original comment"}
+                      </a>}
+                    </div>
                   </div>
                   <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${
                     candidate.candidate_status === "pending_review"

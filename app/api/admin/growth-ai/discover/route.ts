@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
 
-type ProspectType = "individual_trader" | "creator_or_educator" | "trading_community";
+type ProspectType = "individual_trader" | "forex_interested_person" | "creator_or_educator" | "trading_community";
 type Platform = "x" | "reddit" | "youtube" | "instagram" | "facebook" | "tiktok" | "website" | "other";
 type ProductInterest = "prop_firm" | "tradingview" | "both" | "unknown";
 type IntentSignal =
@@ -19,6 +19,7 @@ type ProspectResult = {
   prospect_type: ProspectType | "forex_interested_person";
   platform: Platform;
   source_url: string;
+  source_evidence_url?: string | null;
   product_interest: ProductInterest;
   intent_signal: IntentSignal;
   audience_category: AudienceCategory;
@@ -243,7 +244,7 @@ async function discoverXReplies(handles: string[], bearerToken: string) {
       const replyUrl = new URL("https://api.x.com/2/tweets/search/recent");
       replyUrl.searchParams.set("query", "to:" + user.username + " -from:" + user.username + " -is:retweet");
       replyUrl.searchParams.set("max_results", "100");
-      replyUrl.searchParams.set("post.fields", "author_id,conversation_id,created_at,in_reply_to_user_id,referenced_posts,text");
+      replyUrl.searchParams.set("tweet.fields", "author_id,conversation_id,created_at,in_reply_to_user_id,referenced_tweets,text");
       replyUrl.searchParams.set("expansions", "author_id");
       replyUrl.searchParams.set("user.fields", "username,name,description,location,public_metrics");
       const replyPayload = await xApiRequest(replyUrl, bearerToken);
@@ -260,11 +261,7 @@ async function discoverXReplies(handles: string[], bearerToken: string) {
 
       for (const reply of replies) {
         if (typeof reply.id !== "string" || typeof reply.author_id !== "string") continue;
-        const references = Array.isArray(reply.referenced_posts)
-          ? reply.referenced_posts.filter(isRecord)
-          : Array.isArray(reply.referenced_tweets)
-            ? reply.referenced_tweets.filter(isRecord)
-            : [];
+        const references = Array.isArray(reply.referenced_tweets) ? reply.referenced_tweets.filter(isRecord) : [];
         const directlyRepliesToTarget = reply.in_reply_to_user_id === user.id;
         const hasReplyReference = references.some((item) => item.type === "replied_to");
         if (!directlyRepliesToTarget && !hasReplyReference) continue;
@@ -303,7 +300,8 @@ async function discoverXReplies(handles: string[], bearerToken: string) {
           display_name: displayName,
           prospect_type: "forex_interested_person",
           platform: "x",
-          source_url: commentUrl,
+          source_url: "https://x.com/" + commenter.username,
+          source_evidence_url: commentUrl,
           product_interest: productInterest,
           intent_signal: productInterest === "prop_firm" || productInterest === "both" ? "discussing_prop_firms" : productInterest === "tradingview" ? "interested_in_tradingview" : "community_or_partnership",
           audience_category: "influencer_audience",
@@ -319,6 +317,160 @@ async function discoverXReplies(handles: string[], bearerToken: string) {
   }
 
   return { results, accountsChecked, postsChecked, repliesSeen, repliesSkipped, errors };
+}
+
+
+
+function extractYouTubeVideoId(value: string): string | null {
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase().replace(/^www\./, "");
+    let id = "";
+    if (host === "youtu.be") {
+      id = url.pathname.replace(/^\/+/, "").split("/")[0] || "";
+    } else if (host === "youtube.com" || host.endsWith(".youtube.com")) {
+      id = url.searchParams.get("v") || "";
+      if (!id) {
+        const match = url.pathname.match(/^\/(?:shorts|embed|live)\/([^/?]+)/);
+        id = match?.[1] || "";
+      }
+    }
+    return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+type YouTubeSource = {
+  videoId: string;
+  url: string;
+  title: string;
+  description: string;
+};
+
+async function discoverYouTubeCommenters(sources: YouTubeSource[], apiKey: string) {
+  const results: Array<ProspectResult & { source_title: string }> = [];
+  let videosScanned = 0;
+  let commentsScanned = 0;
+  let commentersQualified = 0;
+  let commentsSkipped = 0;
+  const errors: string[] = [];
+
+  for (const source of sources.slice(0, 3)) {
+    try {
+      const url = new URL("https://youtube.googleapis.com/youtube/v3/commentThreads");
+      url.searchParams.set("part", "snippet,replies");
+      url.searchParams.set("videoId", source.videoId);
+      url.searchParams.set("maxResults", "50");
+      url.searchParams.set("order", "relevance");
+      url.searchParams.set("textFormat", "plainText");
+      url.searchParams.set("key", apiKey);
+
+      const response = await fetch(url.toString(), {
+        method: "GET",
+        cache: "no-store",
+        signal: AbortSignal.timeout(20000),
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        const detail = isRecord(payload) && isRecord(payload.error) && typeof payload.error.message === "string"
+          ? payload.error.message
+          : "YouTube Data API request failed.";
+        errors.push(source.title.slice(0, 80) + ": " + detail.slice(0, 140));
+        continue;
+      }
+      if (!isRecord(payload)) {
+        errors.push(source.title.slice(0, 80) + ": unreadable API response.");
+        continue;
+      }
+      videosScanned += 1;
+
+      const threads = Array.isArray(payload.items) ? payload.items.filter(isRecord) : [];
+      for (const thread of threads) {
+        const threadSnippet = isRecord(thread.snippet) ? thread.snippet : null;
+        if (!threadSnippet) continue;
+        const topLevel = isRecord(threadSnippet.topLevelComment) ? threadSnippet.topLevelComment : null;
+        const comments: Array<Record<string, unknown>> = [];
+        if (topLevel) comments.push(topLevel);
+        const replies = isRecord(thread.replies) && Array.isArray(thread.replies.comments)
+          ? thread.replies.comments.filter(isRecord)
+          : [];
+        comments.push(...replies);
+
+        for (const comment of comments) {
+          const snippet = isRecord(comment.snippet) ? comment.snippet : null;
+          if (!snippet) continue;
+          commentsScanned += 1;
+
+          const commentId = typeof comment.id === "string" ? comment.id : "";
+          const authorName = typeof snippet.authorDisplayName === "string" ? snippet.authorDisplayName.trim() : "";
+          const authorChannelUrl = typeof snippet.authorChannelUrl === "string" ? snippet.authorChannelUrl : "";
+          const authorChannelId = isRecord(snippet.authorChannelId) && typeof snippet.authorChannelId.value === "string"
+            ? snippet.authorChannelId.value
+            : "";
+          const profileUrl = authorChannelUrl.startsWith("https://")
+            ? authorChannelUrl
+            : authorChannelId
+              ? "https://www.youtube.com/channel/" + encodeURIComponent(authorChannelId)
+              : "";
+          const commentText = typeof snippet.textOriginal === "string"
+            ? snippet.textOriginal
+            : typeof snippet.textDisplay === "string"
+              ? snippet.textDisplay.replace(/<[^>]*>/g, " ")
+              : "";
+
+          if (!commentId || !profileUrl || !commentText.trim() || PROMOTIONAL_TERMS.test(commentText)) {
+            commentsSkipped += 1;
+            continue;
+          }
+
+          const combined = commentText + " " + source.title + " " + source.description;
+          const productInterest = productInterestFromText(combined);
+          const evidence = ["Public comment on a forex-related YouTube video: " + source.title.slice(0, 120)];
+          if (FOREX_TERMS.test(commentText)) evidence.push("Comment text itself mentions forex or trading");
+          if (NIGERIA_TERMS.test(commentText + " " + source.title + " " + source.description)) {
+            evidence.push("Contains a Nigeria-related public location or conversation signal");
+          }
+          if (productInterest !== "unknown") evidence.push("Comment or source mentions an FTH product category");
+
+          let score = 55;
+          if (FOREX_TERMS.test(commentText)) score += 20;
+          if (NIGERIA_TERMS.test(commentText + " " + source.title + " " + source.description)) score += 15;
+          if (productInterest !== "unknown") score += 10;
+
+          const commentUrl = source.url + (source.url.includes("?") ? "&" : "?") + "lc=" + encodeURIComponent(commentId);
+          const excerpt = commentText.replace(/\s+/g, " ").slice(0, 260);
+          const locationNote = NIGERIA_TERMS.test(commentText + " " + source.title + " " + source.description)
+            ? " A Nigeria-related signal is present, but location is not independently verified."
+            : " The commenter’s country is not established by this comment.";
+
+          results.push({
+            display_name: authorName || "YouTube commenter",
+            prospect_type: "forex_interested_person",
+            platform: "youtube",
+            source_url: profileUrl,
+            source_evidence_url: commentUrl,
+            product_interest: productInterest,
+            intent_signal: productInterest === "prop_firm" || productInterest === "both"
+              ? "discussing_prop_firms"
+              : productInterest === "tradingview"
+                ? "interested_in_tradingview"
+                : "community_or_partnership",
+            audience_category: "influencer_audience",
+            audience_score: Math.min(100, score),
+            evidence_signals: evidence,
+            relevance_reason: ("Public commenter on “" + source.title + "”. Comment: “" + excerpt + "”." + locationNote + " This indicates interest in the forex conversation, not confirmed trader status or buying intent.").slice(0, 700),
+            source_title: ("Comment on: " + source.title + " — " + excerpt).slice(0, 240),
+          });
+          commentersQualified += 1;
+        }
+      }
+    } catch (error) {
+      errors.push(source.title.slice(0, 80) + ": " + (error instanceof Error ? error.message.slice(0, 140) : "YouTube comments could not be read."));
+    }
+  }
+
+  return { results, videosScanned, commentsScanned, commentersQualified, commentsSkipped, errors };
 }
 
 export async function POST(request: Request) {
@@ -430,6 +582,8 @@ export async function POST(request: Request) {
     const rawResults = Array.isArray(firecrawlPayload.data.web) ? firecrawlPayload.data.web : [];
     const valid: Array<ProspectResult & { source_title: string }> = [];
     const seen = new Set<string>();
+    const youtubeSources: YouTubeSource[] = [];
+    const seenVideoIds = new Set<string>();
     let supportedSocialUrls = 0;
     let publicProfilesOrPosts = 0;
     let forexRelevantResults = 0;
@@ -442,7 +596,8 @@ export async function POST(request: Request) {
       const platform = platformFromUrl(raw.url);
       if (!platform) continue;
       supportedSocialUrls += 1;
-      if (!publicPageKind(raw.url, platform)) continue;
+      const pageKind = publicPageKind(raw.url, platform);
+      if (!pageKind) continue;
       publicProfilesOrPosts += 1;
       const title = typeof raw.title === "string" ? raw.title : "";
       const description = typeof raw.description === "string" ? raw.description : "";
@@ -452,10 +607,43 @@ export async function POST(request: Request) {
         continue;
       }
       if (FOREX_TERMS.test(combined)) forexRelevantResults += 1;
+
+      // YouTube videos are source material; only their public commenters can become person candidates.
+      if (platform === "youtube" && pageKind === "post" && FOREX_TERMS.test(combined)) {
+        const videoId = extractYouTubeVideoId(raw.url);
+        if (videoId && !seenVideoIds.has(videoId)) {
+          seenVideoIds.add(videoId);
+          youtubeSources.push({ videoId, url: raw.url, title: title || "Forex-related YouTube video", description });
+        }
+        continue;
+      }
+
+      // Do not put videos, articles, or community pages themselves into the people queue.
       const prospect = classifyPublicResult(raw.url, platform, title, description);
       if (!prospect) continue;
-      seen.add(sourceKey);
+      seen.add(normalizeUrl(prospect.source_url));
       valid.push(prospect);
+    }
+
+    const youtubeApiKey = process.env.YOUTUBE_API_KEY;
+    let youtubeStats = {
+      videosScanned: 0, commentsScanned: 0, commentersQualified: 0, commentsSkipped: 0, error: ""
+    };
+    if (youtubeApiKey && youtubeSources.length) {
+      const youtubeResult = await discoverYouTubeCommenters(youtubeSources, youtubeApiKey);
+      youtubeStats = {
+        videosScanned: youtubeResult.videosScanned,
+        commentsScanned: youtubeResult.commentsScanned,
+        commentersQualified: youtubeResult.commentersQualified,
+        commentsSkipped: youtubeResult.commentsSkipped,
+        error: youtubeResult.errors.join("; ").slice(0, 300),
+      };
+      for (const prospect of youtubeResult.results) {
+        const sourceKey = normalizeUrl(prospect.source_url);
+        if (!sourceKey || seen.has(sourceKey)) continue;
+        seen.add(sourceKey);
+        valid.push(prospect);
+      }
     }
 
     const xBearerToken = process.env.X_API_BEARER_TOKEN;
@@ -497,6 +685,7 @@ export async function POST(request: Request) {
         prospect_type: prospect.prospect_type,
         platform: prospect.platform,
         source_url: prospect.source_url,
+        source_evidence_url: prospect.source_evidence_url || null,
         source_title: prospect.source_title,
         product_interest: prospect.product_interest,
         intent_signal: prospect.intent_signal,
@@ -531,12 +720,19 @@ export async function POST(request: Request) {
       xRepliesSeen: xStats.repliesSeen,
       xRepliesSkipped: xStats.repliesSkipped,
       xApiError: xStats.error || null,
+      youtubeApiConfigured: Boolean(youtubeApiKey),
+      youtubeVideoSourcesFound: youtubeSources.length,
+      youtubeVideosScanned: youtubeStats.videosScanned,
+      youtubeCommentsScanned: youtubeStats.commentsScanned,
+      youtubeCommentersQualified: youtubeStats.commentersQualified,
+      youtubeCommentsSkipped: youtubeStats.commentsSkipped,
+      youtubeApiError: youtubeStats.error || null,
     };
     const message = savedCount
       ? "Discovery completed: " + rawResults.length + " web results checked; " + valid.length + " forex-audience prospects qualified; " + savedCount + " new candidates saved for review."
       : valid.length
         ? "Discovery found " + valid.length + " matching prospects, but they were already recorded. No duplicate records were added."
-        : "Discovery checked " + rawResults.length + " web results and found no new candidates matching the broader forex-audience criteria. This does not mean there is no forex audience; public search indexing may be limited. Configure X API access and educator handles to inspect replies under selected X accounts.";
+        : "Discovery checked " + rawResults.length + " public web results. No new people were saved from the current indexed results. Configure YOUTUBE_API_KEY to inspect commenters on relevant YouTube videos and X_API_BEARER_TOKEN plus educator handles to inspect public X replies."
     return Response.json({
       runId: run.id,
       prospectsFound: valid.length,
