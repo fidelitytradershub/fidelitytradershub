@@ -29,6 +29,8 @@ Set these in the Vercel project that deploys the FTH Next.js website:
 | `FTH_GROWTH_AI_MODEL` | No | Optional model override for follow-up drafting. Defaults to `gpt-6-luna`. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Required for scheduled discovery | Server-side Supabase service role key used only by the protected daily job. Never expose it to the browser. |
 | `CRON_SECRET` | Required for scheduled discovery | Random secret of at least 16 characters used to authenticate Vercel's scheduled request. Never commit it to Git or share it in chat. |
+| `X_API_BEARER_TOKEN` | Required for X-only discovery | Server-side X developer bearer token used to search recent public posts and selected-account replies. Never expose it to the browser. |
+| `FTH_X_INFLUENCER_HANDLES` | Optional | Up to three comma-separated public X usernames used by the daily scheduled search for replies. |
 
 Keep `OPENAI_API_KEY` server-side. Do not add a `NEXT_PUBLIC_` prefix, commit the key to Git, or paste it into source files.
 
@@ -87,49 +89,54 @@ Each successful draft generation makes an OpenAI Responses API request. Monitor 
 These require additional platform permissions, approved delivery accounts, and further integration work.
 
 
-## Public prospect discovery — first acquisition milestone
+## Public prospect discovery — X-only acquisition milestone
 
-The Admin Lead Centre now includes a **Public Prospect Discovery** workspace. An FTH admin can describe the target audience and run an on-demand public web search through Firecrawl's keyless free search endpoint. Discovery does not call OpenAI and does not require a Firecrawl API key.
+The Admin Lead Centre includes a **Public Prospect Discovery** workspace. This release searches X only. It does not use Firecrawl, YouTube, Reddit, Instagram, Facebook, TikTok or general web search as discovery sources.
 
 The discovery workflow:
 
-1. Search for public forex-trader profiles, posts and relevant communities using a target description.
-2. Retrieve a small set of search results from public social platforms (X, Reddit, YouTube, Instagram, Facebook and TikTok).
-3. Filter results using conservative URL and keyword checks; a result is only a research candidate, not a verified buyer.
-4. Save the candidate and its public source link to the discovery review queue.
-5. Let an admin review the evidence and add a suitable candidate to the Lead Centre.
-6. Keep WhatsApp and email permission false; discovery never supplies or infers consent.
+1. Search X Recent Search for public forex-related posts from the previous seven days, including forex profiles, currency pairs, XAUUSD, GBPUSD, price action, chart analysis, trading setups, technical analysis, trading psychology and forex learning.
+2. Resolve each returned post's public author profile and keep the author profile URL separate from the exact post URL used as evidence.
+3. Optionally search public replies under up to three selected forex educators or large X accounts. Each reply is preserved as evidence and each commenter resolves to their public X profile where the API returns that profile.
+4. Apply broad forex-audience matching rather than requiring buying intent. A person can qualify because they post about forex or meaningfully reply in a selected forex conversation. A relevance score is an audience signal, not a prediction of willingness to pay.
+5. Skip clear vendor promotions, referral spam and obvious advertisements.
+6. Save candidates for human review. Adding a candidate to the Lead Centre does not mean that the person consented to marketing.
 
-The discovery tables require this migration:
+### X API configuration
 
-`supabase/migrations/20261226181500_fth_growth_ai_prospect_discovery.sql`
+Set these server-side Vercel variables:
 
-Discovery uses Firecrawl's keyless free tier and needs no additional API key. Keyless access is rate-limited per server IP address and per day, so the feature includes a ten-minute cooldown between manual searches. The Follow-up Copilot still uses the server-side `OPENAI_API_KEY`.
+- `X_API_BEARER_TOKEN` — required for both manual and scheduled X discovery.
+- `FTH_X_INFLUENCER_HANDLES` — optional; up to three comma-separated public X usernames for the scheduled reply search.
 
-### Important limits of this milestone
+An admin can also enter up to three X usernames during a manual search. The API token must be available in the Vercel environment serving the Preview or Production deployment being tested. Do not use a `NEXT_PUBLIC_` prefix, commit the token to Git, or paste it into source files.
 
-- Admins can trigger discovery on demand. A daily Vercel Cron is configured for 08:00 UTC (09:00 Nigeria time, Africa/Lagos). On Hobby plans, invocation may occur within the scheduled hour. Firecrawl's free keyless tier has per-IP daily limits; it is not unlimited.
-- It searches public web sources; it does not scrape private groups, private profiles, phone numbers or email addresses.
-- A search result is a research candidate, not proof that the person is a buyer.
-- Adding a candidate to the Lead Centre does not mean they consented to marketing.
-- It does not send DMs, WhatsApp messages, emails or social posts.
-- Dedicated social-platform API discovery, ad lead integrations, website registration attribution, WhatsApp Business messaging and customer-service automation remain later milestones.
+The X Recent Search endpoint returns posts from the last seven days and allows up to 100 posts per request. This implementation makes one bounded general search per run, plus one account lookup and one reply search for each configured educator handle. It does not paginate through the full seven days, scrape every reply, access private accounts, or provide historical search. X API usage is metered under the current developer platform terms; review the Developer Console's credit and usage page before running repeated searches.
 
+X Premium on a personal account is separate from X Developer API access. A paid X subscription does not by itself provide the API bearer token needed by FTH.
 
-### Daily scheduled discovery
+### Database migrations
 
-The root `vercel.json` configures a daily GET request to `/api/admin/growth-ai/discover` at 08:00 UTC (09:00 Nigeria time) using Vercel's documented `crons` array. The route requires an exact `Authorization: Bearer <CRON_SECRET>` header, uses the server-side `SUPABASE_SERVICE_ROLE_KEY`, and records at most one scheduled run for its fixed daily search query per UTC day.
+The broader forex-audience migration has already been applied according to the project owner:
 
-Before the schedule can run:
+`supabase/migrations/20261227100000_fth_broader_forex_audience_discovery.sql`
 
-1. Apply the discovery migration in Supabase.
-2. Add `CRON_SECRET` (a random value of at least 16 characters) to the production Vercel project's environment variables.
-3. Add `SUPABASE_SERVICE_ROLE_KEY` to that same server-side environment.
-4. Confirm `OPENAI_API_KEY` is present for Follow-up Copilot message drafts. It is not needed for prospect discovery.
-5. Deploy the reviewed change to production.
+The evidence-link migration is also required so the candidate's X profile and the specific post/reply that qualified them are stored separately:
 
-Vercel Cron Jobs use UTC. On Hobby plans, the job can run at any point within the scheduled hour; check the Cron Jobs page in the Vercel project after deployment to confirm it is registered and review its run history. The job only discovers and records public-source candidates; it never sends messages. The route checks for an existing run for the same daily query before starting another search.
+`supabase/migrations/20261227103000_fth_candidate_evidence_links.sql`
 
+Run the second migration in Supabase SQL Editor if it has not already been applied. It adds the nullable `source_evidence_url` column. No YouTube API key or Google Cloud setup is needed for this release.
+
+### Search results and safeguards
+
+The dashboard reports X posts returned, profiles identified, forex posts matched, replies scanned, promotions skipped, qualified people, new candidates saved and duplicates skipped. Each candidate displays:
+
+- The public X profile.
+- A direct link to the exact X post or reply used as evidence.
+- The reason it matched and the forex-audience score.
+- A note when the public evidence does not establish a Nigerian location.
+
+The system does not claim every commenter is a confirmed forex trader or a buyer. It does not collect private phone numbers or email addresses and does not send DMs, WhatsApp messages or emails. Obtain explicit opt-in before WhatsApp or email marketing.
 
 ## Automatic one-month Basic Trade Journal signup reward
 
@@ -170,3 +177,22 @@ The reward starts after email confirmation, not at the moment the user submits t
 8. Configure the community invitation URL and confirm the button opens the approved group link.
 
 Do not use an existing customer account for the first test. The one-time reward is intentionally not reissued to the same user.
+
+
+## X-only prospect discovery
+
+FTH Growth AI prospect discovery now runs on X only. The YouTube, TikTok, Reddit, Instagram, Facebook and general-web discovery paths are out of scope for this release. They can be considered later only if FTH explicitly chooses to expand beyond X.
+
+X discovery uses two complementary signals:
+
+1. **Public original posts:** people whose own public X posts discuss forex, currency pairs, XAUUSD, GBPUSD, technical analysis, price action, trading setups, trading psychology or learning forex.
+2. **Public replies beneath selected accounts:** people who reply to up to three selected forex educators or large X accounts. A reply must contain some relevant forex or trading context; the system does not automatically qualify every reply simply because the seed account is a forex influencer.
+
+Recent Search covers only the preceding seven days. One request returns up to 100 posts. The implementation performs one general recent-post search and, for each selected educator handle (up to three), one public account lookup and one recent-replies search. This keeps the search bounded. It will not capture every reply, every post, all historic activity or private content.
+
+The dashboard stores the person's public X profile separately from the original post/reply evidence link, explains the matching signals, displays a forex relevance score, deduplicates by profile, and leaves all candidates for human review. The score measures audience relevance, not purchase intent or confirmed trader status.
+
+Use `X_API_BEARER_TOKEN` as a server-only Vercel environment variable. `FTH_X_INFLUENCER_HANDLES` is optional and accepts up to three comma-separated public usernames for the scheduled scan. Review current usage and credit pricing in the X Developer Console. X Premium is not the same as X Developer API access.
+
+The daily Vercel Cron remains scheduled for 08:00 UTC (09:00 Nigeria time, Africa/Lagos). It requires `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, and `X_API_BEARER_TOKEN` in Production. The scheduled job discovers and saves candidates only; it never sends messages.
+
