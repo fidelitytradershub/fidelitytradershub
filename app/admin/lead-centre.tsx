@@ -537,34 +537,21 @@ export default function FthLeadCentre() {
   }
 
   const metrics = [
-    { label: "Prospects added", value: counts.discovered, helper: "Total records", tone: "text-white" },
-    { label: "Qualified", value: counts.qualified, helper: "Marked as a fit", tone: "text-sky-300" },
-    { label: "People reached", value: counts.contacted, helper: "First outreach logged", tone: "text-blue-300" },
-    { label: "Replies", value: counts.replies, helper: "Replies logged", tone: "text-violet-300" },
-    { label: "Registrations", value: counts.registered, helper: "Website registrations", tone: "text-emerald-300" },
-    { label: "Free journals", value: counts.journalClaims, helper: "Claims confirmed", tone: "text-emerald-300" },
-    { label: "WhatsApp joins", value: counts.whatsappJoins, helper: "Membership confirmed", tone: "text-green-300" },
-    { label: "Purchases", value: counts.purchases, helper: "Sales confirmed", tone: "text-amber-300" },
+    { label: "People found", value: counts.discovered, helper: "Saved in your list", tone: "text-white" },
+    { label: "People contacted", value: counts.contacted, helper: "Outreach recorded", tone: "text-blue-300" },
+    { label: "Website registrations", value: counts.registered, helper: "People who signed up", tone: "text-emerald-300" },
+    { label: "Paying customers", value: counts.purchases, helper: "Purchases recorded", tone: "text-amber-300" },
   ];
 
   return (
     <div className="space-y-6">
-      <FthGrowthAIProspectDiscovery />
-      <FthGrowthAICopilot
-        leads={leads}
-        onOutreachLogged={async (leadId, channel) => {
-          const lead = leads.find((candidate) => candidate.id === leadId);
-          if (lead) await logOutreach(lead, channel);
-        }}
-      />
       <div className="rounded-3xl border border-slate-800 bg-slate-900 p-6 sm:p-8">
         <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
           <div className="max-w-3xl">
             <p className="text-xs font-black uppercase tracking-[.18em] text-lime-300">FTH growth workspace</p>
-            <h2 className="mt-2 text-3xl font-black sm:text-4xl">AI Lead Centre</h2>
+            <h2 className="mt-2 text-3xl font-black sm:text-4xl">FTH Customer Finder</h2>
             <p className="mt-3 text-sm leading-6 text-slate-300">
-              Keep prop firm and TradingView prospects in one place. Record where each person came from,
-              what they need, whether they gave permission to be contacted, and what happened next.
+              Find Nigerian forex traders who may need FTH Prop Firm accounts or TradingView. Review them, follow up appropriately, and track who registers and buys.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -575,17 +562,24 @@ export default function FthLeadCentre() {
               Export CSV
             </button>
             <button type="button" onClick={() => setShowForm((value) => !value)} className="rounded-xl bg-lime-400 px-4 py-3 text-sm font-black text-slate-950 hover:bg-lime-300">
-              {showForm ? "Close form" : "+ Add prospect"}
+              {showForm ? "Close form" : "+ Add person"}
             </button>
           </div>
         </div>
       </div>
 
       <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm leading-6 text-amber-100">
-        <strong>Current release:</strong> this is the secure lead register and tracking dashboard. Prospects are added by your team.
-        Automatic X/TikTok discovery, ad integrations and WhatsApp/email sending are not connected yet.
-        Contact counts increase only when a team member logs an outreach action.
+        <strong>Preview only:</strong> we're testing public prospect search and AI-written replies here. This version is not yet live on fidelitytradershub.com, and it does not send messages automatically. People share their phone number when they register on the FTH website and agree to be contacted.
       </div>
+
+      <FthGrowthAIProspectDiscovery />
+      <FthGrowthAICopilot
+        leads={leads}
+        onOutreachLogged={async (leadId, channel) => {
+          const lead = leads.find((candidate) => candidate.id === leadId);
+          if (lead) await logOutreach(lead, channel);
+        }}
+      />
 
       {notice && <div role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">{notice}</div>}
       {error && <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">{error}</div>}
@@ -683,7 +677,7 @@ export default function FthLeadCentre() {
         <section className="min-w-0 rounded-3xl border border-slate-800 bg-slate-900 p-5 sm:p-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h3 className="text-xl font-black">Prospect pipeline</h3>
+              <h3 className="text-xl font-black">People we're following</h3>
               <p className="mt-1 text-sm text-slate-400">{filteredLeads.length} shown · latest 300 records loaded</p>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
@@ -708,7 +702,7 @@ export default function FthLeadCentre() {
             {!loading && filteredLeads.length === 0 && (
               <div className="rounded-2xl border border-dashed border-slate-700 p-8 text-center">
                 <p className="font-bold text-white">No prospects yet</p>
-                <p className="mt-1 text-sm text-slate-400">Add a trader you discover on a public post, or a person who registered on the FTH website.</p>
+                <p className="mt-1 text-sm text-slate-400">Run a search above to find public trading discussions, or add someone who contacted FTH directly.</p>
               </div>
             )}
             {filteredLeads.map((lead) => {
