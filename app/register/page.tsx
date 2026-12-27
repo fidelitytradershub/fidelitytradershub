@@ -59,6 +59,30 @@ export default function RegisterPage() {
         ? nameParts.slice(1).join(" ")
         : "";
 
+    // Preserve campaign attribution on the auth account so the verified
+    // signup can be matched to the social platform that brought the user in.
+    const campaignParams = new URLSearchParams(window.location.search);
+    const rawSource = (
+      campaignParams.get("utm_source") ||
+      campaignParams.get("source") ||
+      "website"
+    ).trim().toLowerCase();
+    const sourceAliases: Record<string, string> = {
+      twitter: "x",
+      "x.com": "x",
+      tiktok: "tiktok",
+      instagram: "instagram",
+      facebook: "facebook",
+      youtube: "youtube",
+      reddit: "reddit",
+      whatsapp: "whatsapp",
+      referral: "referral",
+    };
+    const acquisitionSource = sourceAliases[rawSource] || "website";
+    const safeReferrer = /^https?:\/\//i.test(document.referrer)
+      ? document.referrer.slice(0, 800)
+      : null;
+
     const { error } = await supabase.auth.signUp({
       email: cleanedEmail,
       password,
@@ -70,6 +94,13 @@ export default function RegisterPage() {
           nickname: cleanedNickname || null,
           phone_number: cleanedPhone,
           phone: cleanedPhone,
+          fth_free_journal_offer: "FTH_FREE_JOURNAL_30D",
+          fth_acquisition_source: acquisitionSource,
+          fth_acquisition_campaign: (campaignParams.get("utm_campaign") || "fth-free-journal").slice(0, 120),
+          fth_acquisition_medium: (campaignParams.get("utm_medium") || "").slice(0, 80),
+          fth_acquisition_content: (campaignParams.get("utm_content") || "").slice(0, 120),
+          fth_acquisition_url: safeReferrer,
+          fth_landing_page: window.location.pathname,
         },
         emailRedirectTo: `${window.location.origin}/logins`,
       },
@@ -81,11 +112,11 @@ export default function RegisterPage() {
       return;
     }
 
-    trackEvent("sign_up", { method: "email" });
+    trackEvent("sign_up", { method: "email", source: acquisitionSource, campaign: campaignParams.get("utm_campaign") || "fth-free-journal" });
     setCreatingAccount(false);
 
     alert(
-      "Account created successfully! Please check your email to verify your account."
+      "Account created successfully! Please verify your email. Your 30-day Basic Trade Journal access will activate automatically after verification. Sign in after verifying to start journaling."
     );
 
     window.location.href = "/logins";
@@ -278,6 +309,10 @@ export default function RegisterPage() {
               className={inputClassName}
             />
           </div>
+
+          <p className="text-center text-xs leading-5 text-emerald-300">
+            Register and verify your email to receive 30 days of Basic Trade Journal access automatically. No payment or separate application is required.
+          </p>
 
           <button
             type="submit"
