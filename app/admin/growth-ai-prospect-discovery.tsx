@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 
-type Platform = "x" | "reddit" | "legacyPlatformnstagram" | "facebook" | "tiktok" | "website" | "other";
+type Platform = "x" | "reddit" | "youtube" | "instagram" | "facebook" | "tiktok" | "website" | "other";
 type ProspectType = "individual_trader" | "forex_interested_person" | "creator_or_educator" | "trading_community";
 type ProductInterest = "prop_firm" | "tradingview" | "both" | "unknown";
 type CandidateStatus = "pending_review" | "added_to_leads" | "dismissed";
@@ -45,7 +45,8 @@ type SearchDiagnostics = {
 const PLATFORM_LABELS: Record<Platform, string> = {
   x: "X",
   reddit: "Reddit",
-  legacyPlatformnstagram: "Instagram",
+  instagram: "Instagram",
+  youtube: "YouTube",
   facebook: "Facebook",
   tiktok: "TikTok",
   website: "Web",
@@ -73,7 +74,7 @@ const AUDIENCE_LABELS: Record<AudienceCategory, string> = {
 const SOURCE_BY_PLATFORM: Record<Platform, string> = {
   x: "x",
   reddit: "other",
-  legacyPlatformnstagram: "instagram",
+  instagram: "instagram",
   facebook: "facebook",
   tiktok: "tiktok",
   website: "other",
