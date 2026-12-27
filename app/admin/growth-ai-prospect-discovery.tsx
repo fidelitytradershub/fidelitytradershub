@@ -59,7 +59,7 @@ const SOURCE_BY_PLATFORM: Record<Platform, string> = {
 
 export default function FthGrowthAIProspectDiscovery() {
   const [query, setQuery] = useState(
-    "Find public forex traders in Nigeria discussing prop firm funding, funded accounts, TradingView, or trading tools. Prioritise public posts and profiles with recent first-hand trading activity."
+    "Find Nigerian forex traders who are publicly asking for help choosing prop firm challenges, funded accounts, or TradingView subscriptions. Prefer real trader posts, not vendors, advertisements, or referral promotions."
   );
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [loading, setLoading] = useState(true);
@@ -115,7 +115,7 @@ export default function FthGrowthAIProspectDiscovery() {
         | { message?: string; error?: string; prospectsFound?: number; newCandidatesSaved?: number; duplicatesSkipped?: number }
         | null;
       if (!response.ok || !payload) throw new Error(payload?.error || "Prospect discovery failed.");
-      setNotice(payload.message || `Found ${payload.prospectsFound ?? 0} candidate(s).`);
+      setNotice(payload.message || `Found ${payload.prospectsFound ?? 0} person or people.`);
       await loadCandidates();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Unable to discover prospects.");
@@ -200,19 +200,19 @@ export default function FthGrowthAIProspectDiscovery() {
     <section className="rounded-3xl border border-slate-800 bg-slate-900 p-5 sm:p-7">
       <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
         <div className="max-w-3xl">
-          <p className="text-xs font-black uppercase tracking-[.18em] text-lime-300">FTH Growth AI · Acquisition engine</p>
-          <h3 className="mt-2 text-2xl font-black text-white">Public Prospect Discovery</h3>
+          <p className="text-xs font-black uppercase tracking-[.18em] text-lime-300">FTH customer finder</p>
+          <h3 className="mt-2 text-2xl font-black text-white">Find potential customers</h3>
           <p className="mt-2 text-sm leading-6 text-slate-300">
-            Search public web signals for forex traders, creators and communities relevant to FTH. Results are evidence-linked research candidates—not verified buyers or permission to send a DM.
+            The AI searches public posts for Nigerian traders who may need FTH products. It prioritises people asking questions—not people advertising their own services.
           </p>
         </div>
         <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-200">
-          Human review before contact
+          Check each result before contacting
         </div>
       </div>
 
       <label className="mt-5 block text-sm font-semibold text-slate-300">
-        Who should FTH look for?
+        Who should we find?
         <textarea
           value={query}
           onChange={(event) => setQuery(event.target.value.slice(0, 450))}
@@ -230,7 +230,7 @@ export default function FthGrowthAIProspectDiscovery() {
           disabled={searching || loading}
           className="rounded-xl bg-lime-400 px-5 py-3 text-sm font-black text-slate-950 hover:bg-lime-300 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {searching ? "Searching public sources..." : "Find forex trader prospects"}
+          {searching ? "Searching public sources..." : "Find potential customers"}
         </button>
         <button
           type="button"
@@ -240,7 +240,7 @@ export default function FthGrowthAIProspectDiscovery() {
         >
           Refresh candidates
         </button>
-        <span className="text-xs text-slate-400">Manual search is available now. A daily search is configured for around 9 AM Nigeria time after production deployment and secret setup.</span>
+        <span className="text-xs text-slate-400">Automatic daily search will start after final setup and launch. This Preview is where we test it first.</span>
       </div>
 
       {error && <div role="alert" className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">{error}</div>}
@@ -248,7 +248,7 @@ export default function FthGrowthAIProspectDiscovery() {
 
       <div className="mt-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h4 className="text-lg font-black text-white">Research review queue</h4>
+          <h4 className="text-lg font-black text-white">People to review</h4>
           <span className="text-xs text-slate-400">{candidates.length} recent candidate(s)</span>
         </div>
 
@@ -256,7 +256,7 @@ export default function FthGrowthAIProspectDiscovery() {
           <div className="mt-3 rounded-xl border border-slate-800 bg-slate-950 p-5 text-sm text-slate-400">Loading candidate queue...</div>
         ) : candidates.length === 0 ? (
           <div className="mt-3 rounded-xl border border-dashed border-slate-700 bg-slate-950/60 p-5 text-sm leading-6 text-slate-400">
-            No prospects discovered yet. Run a public-source search above to start building the review queue.
+            No people found yet. Select “Find potential customers” to search public posts.
           </div>
         ) : (
           <div className="mt-3 space-y-3">
@@ -283,7 +283,7 @@ export default function FthGrowthAIProspectDiscovery() {
                         ? "bg-emerald-500/10 text-emerald-300"
                         : "bg-slate-800 text-slate-300"
                   }`}>
-                    {candidate.candidate_status.replaceAll("_", " ")}
+                    {candidate.candidate_status === "pending_review" ? "Review this person" : candidate.candidate_status === "added_to_leads" ? "Saved for follow-up" : "Ignored"}
                   </span>
                 </div>
 
@@ -295,7 +295,7 @@ export default function FthGrowthAIProspectDiscovery() {
                       disabled={savingId === candidate.id}
                       className="rounded-lg bg-lime-400 px-4 py-2.5 text-xs font-black text-slate-950 hover:bg-lime-300 disabled:opacity-50"
                     >
-                      {savingId === candidate.id ? "Adding..." : "Review & add to Lead Centre"}
+                      {savingId === candidate.id ? "Adding..." : "Save for follow-up"}
                     </button>
                     <button
                       type="button"
@@ -313,7 +313,7 @@ export default function FthGrowthAIProspectDiscovery() {
         )}
       </div>
       <p className="mt-5 text-xs leading-5 text-slate-500">
-        Discovery does not establish buying intent or consent. No phone numbers or email addresses are collected by this search, and no messages are sent. Obtain permission before WhatsApp/email marketing and check platform rules before any public engagement.
+        A result is only a possible customer, not a confirmed buyer. The search does not collect private phone numbers or send messages. People share their number by registering on the FTH website and choosing to be contacted.
       </p>
     </section>
   );
