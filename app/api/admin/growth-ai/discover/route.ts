@@ -28,17 +28,6 @@ type ProspectResult = {
   relevance_reason: string;
 };
 
-type XSearchStats = {
-  postsReturned: number;
-  profilesIdentified: number;
-  forexPostsMatched: number;
-  promotionalPostsSkipped: number;
-  repliesScanned: number;
-  repliesSkipped: number;
-  accountsChecked: number;
-  errors: string[];
-};
-
 function jsonError(message: string, status: number) {
   return Response.json({ error: message }, { status });
 }
@@ -211,7 +200,6 @@ function asCandidate(
 
 async function discoverXPublicPosts(
   bearerToken: string,
-  description: string,
 ): Promise<{ results: ProspectResult[]; stats: Pick<XSearchStats, "postsReturned" | "profilesIdentified" | "forexPostsMatched" | "promotionalPostsSkipped"> }> {
   const url = new URL("https://api.x.com/2/tweets/search/recent");
   url.searchParams.set("query", buildXSearchQuery());
@@ -455,7 +443,7 @@ export async function POST(request: Request) {
 
     let publicPostResult: Awaited<ReturnType<typeof discoverXPublicPosts>>;
     try {
-      publicPostResult = await discoverXPublicPosts(bearerToken, query);
+      publicPostResult = await discoverXPublicPosts(bearerToken);
     } catch (error) {
       const detail = error instanceof Error ? error.message : "X recent search failed.";
       return jsonError("X public-post search failed. " + detail, 502);
