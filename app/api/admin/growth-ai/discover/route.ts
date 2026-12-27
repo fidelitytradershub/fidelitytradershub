@@ -225,96 +225,100 @@ async function discoverXReplies(handles: string[], bearerToken: string) {
   let postsChecked = 0;
   let repliesSeen = 0;
   let repliesSkipped = 0;
+  const errors: string[] = [];
+
   for (const handle of handles.slice(0, 3)) {
     try {
       const userUrl = new URL("https://api.x.com/2/users/by/username/" + encodeURIComponent(handle));
       userUrl.searchParams.set("user.fields", "description,location,public_metrics,verified");
       const userPayload = await xApiRequest(userUrl, bearerToken);
       const user = isRecord(userPayload.data) ? userPayload.data : null;
-      if (!user || typeof user.id !== "string" || typeof user.username !== "string") continue;
+      if (!user || typeof user.id !== "string" || typeof user.username !== "string") {
+        errors.push("Could not resolve @" + handle + " as a public X account.");
+        continue;
+      }
       accountsChecked += 1;
 
-      const timelineUrl = new URL("https://api.x.com/2/users/" + encodeURIComponent(user.id) + "/tweets");
-      timelineUrl.searchParams.set("max_results", "5");
-      timelineUrl.searchParams.set("exclude", "replies,retweets");
-      timelineUrl.searchParams.set("tweet.fields", "created_at,conversation_id,public_metrics");
-      const timelinePayload = await xApiRequest(timelineUrl, bearerToken);
-      const posts = Array.isArray(timelinePayload.data) ? timelinePayload.data.filter(isRecord).slice(0, 2) : [];
+      // X documents the to: operator as replies to a user. Recent Search covers the last seven days.
+      const replyUrl = new URL("https://api.x.com/2/tweets/search/recent");
+      replyUrl.searchParams.set("query", "to:" + user.username + " -from:" + user.username + " -is:retweet");
+      replyUrl.searchParams.set("max_results", "100");
+      replyUrl.searchParams.set("post.fields", "author_id,conversation_id,created_at,in_reply_to_user_id,referenced_posts,text");
+      replyUrl.searchParams.set("expansions", "author_id");
+      replyUrl.searchParams.set("user.fields", "username,name,description,location,public_metrics");
+      const replyPayload = await xApiRequest(replyUrl, bearerToken);
+      postsChecked += 1;
 
-      for (const parentPost of posts) {
-        if (typeof parentPost.id !== "string") continue;
-        postsChecked += 1;
-        const replyUrl = new URL("https://api.x.com/2/tweets/search/recent");
-        replyUrl.searchParams.set("query", "conversation_id:" + parentPost.id + " -from:" + user.username + " -is:retweet");
-        replyUrl.searchParams.set("max_results", "100");
-        replyUrl.searchParams.set("tweet.fields", "author_id,conversation_id,created_at,referenced_tweets");
-        replyUrl.searchParams.set("expansions", "author_id");
-        replyUrl.searchParams.set("user.fields", "username,name,description,location,public_metrics");
-        const replyPayload = await xApiRequest(replyUrl, bearerToken);
-        const replies = Array.isArray(replyPayload.data) ? replyPayload.data.filter(isRecord) : [];
-        const includedUsers = isRecord(replyPayload.includes) && Array.isArray(replyPayload.includes.users)
-          ? replyPayload.includes.users.filter(isRecord) : [];
-        const usersById = new Map<string, Record<string, unknown>>();
-        for (const included of includedUsers) if (typeof included.id === "string") usersById.set(included.id, included);
-
-        for (const reply of replies) {
-          if (typeof reply.id !== "string" || typeof reply.author_id !== "string" || reply.id === parentPost.id) continue;
-          const refs = Array.isArray(reply.referenced_tweets) ? reply.referenced_tweets.filter(isRecord) : [];
-          if (!refs.some((item) => item.type === "replied_to")) continue;
-          const commenter = usersById.get(reply.author_id);
-          if (!commenter || typeof commenter.username !== "string" || commenter.username.toLowerCase() === user.username.toLowerCase()) continue;
-          repliesSeen += 1;
-          const replyText = typeof reply.text === "string" ? reply.text : "";
-          if (!replyText.trim() || PROMOTIONAL_TERMS.test(replyText)) {
-            repliesSkipped += 1;
-            continue;
-          }
-
-          const bio = typeof commenter.description === "string" ? commenter.description : "";
-          const location = typeof commenter.location === "string" ? commenter.location : "";
-          const parentText = typeof parentPost.text === "string" ? parentPost.text : "";
-          const combined = replyText + " " + bio + " " + location + " " + parentText;
-          const productInterest = productInterestFromText(combined);
-          const evidence = [
-            "Public reply to a post by @" + user.username,
-            "Parent post is part of the selected forex educator conversation",
-          ];
-          if (FOREX_TERMS.test(bio)) evidence.push("Commenter's public bio contains forex/trading language");
-          if (FOREX_TERMS.test(replyText)) evidence.push("Comment itself mentions forex or trading");
-          if (NIGERIA_TERMS.test(bio + " " + location + " " + replyText)) evidence.push("Nigeria-related public profile or conversation signal");
-
-          let score = 60;
-          if (FOREX_TERMS.test(bio)) score += 20;
-          if (FOREX_TERMS.test(replyText)) score += 10;
-          if (NIGERIA_TERMS.test(bio + " " + location + " " + replyText)) score += 10;
-          const commentUrl = "https://x.com/" + commenter.username + "/status/" + reply.id;
-          const displayName = typeof commenter.name === "string" && commenter.name.trim()
-            ? commenter.name.trim().slice(0, 120) + " (@" + commenter.username + ")"
-            : "@" + commenter.username;
-          const parentExcerpt = parentText.replace(/\s+/g, " ").slice(0, 160);
-          const replyExcerpt = replyText.replace(/\s+/g, " ").slice(0, 220);
-
-          results.push({
-            display_name: displayName,
-            prospect_type: "forex_interested_person",
-            platform: "x",
-            source_url: commentUrl,
-            product_interest: productInterest,
-            intent_signal: productInterest === "prop_firm" || productInterest === "both" ? "discussing_prop_firms" : productInterest === "tradingview" ? "interested_in_tradingview" : "community_or_partnership",
-            audience_category: "influencer_audience",
-            audience_score: Math.min(100, score),
-            evidence_signals: evidence,
-            relevance_reason: ("Commented publicly on @" + user.username + "'s forex discussion. Reply: “" + replyExcerpt + "” Parent post: “" + parentExcerpt + "”. This is a forex-audience signal, not confirmation that the person trades or is ready to buy.").slice(0, 700),
-            source_title: ("Public reply under @" + user.username + ": " + parentExcerpt).slice(0, 240),
-          });
-        }
+      const replies = Array.isArray(replyPayload.data) ? replyPayload.data.filter(isRecord) : [];
+      const includedUsers = isRecord(replyPayload.includes) && Array.isArray(replyPayload.includes.users)
+        ? replyPayload.includes.users.filter(isRecord)
+        : [];
+      const usersById = new Map<string, Record<string, unknown>>();
+      for (const included of includedUsers) {
+        if (typeof included.id === "string") usersById.set(included.id, included);
       }
-    } catch {
-      // A failing educator account must not stop the rest of discovery.
-      continue;
+
+      for (const reply of replies) {
+        if (typeof reply.id !== "string" || typeof reply.author_id !== "string") continue;
+        const references = Array.isArray(reply.referenced_posts)
+          ? reply.referenced_posts.filter(isRecord)
+          : Array.isArray(reply.referenced_tweets)
+            ? reply.referenced_tweets.filter(isRecord)
+            : [];
+        const directlyRepliesToTarget = reply.in_reply_to_user_id === user.id;
+        const hasReplyReference = references.some((item) => item.type === "replied_to");
+        if (!directlyRepliesToTarget && !hasReplyReference) continue;
+
+        const commenter = usersById.get(reply.author_id);
+        if (!commenter || typeof commenter.username !== "string" || commenter.username.toLowerCase() === user.username.toLowerCase()) continue;
+        repliesSeen += 1;
+
+        const replyText = typeof reply.text === "string" ? reply.text : "";
+        if (!replyText.trim() || PROMOTIONAL_TERMS.test(replyText)) {
+          repliesSkipped += 1;
+          continue;
+        }
+
+        const bio = typeof commenter.description === "string" ? commenter.description : "";
+        const location = typeof commenter.location === "string" ? commenter.location : "";
+        const combined = replyText + " " + bio + " " + location;
+        const productInterest = productInterestFromText(combined);
+        const evidence = ["Public reply to the selected forex account @" + user.username];
+        if (FOREX_TERMS.test(bio)) evidence.push("Commenter's public bio contains forex/trading language");
+        if (FOREX_TERMS.test(replyText)) evidence.push("Comment itself mentions forex or trading");
+        if (NIGERIA_TERMS.test(bio + " " + location + " " + replyText)) evidence.push("Nigeria-related public profile or conversation signal");
+
+        let score = 60;
+        if (FOREX_TERMS.test(bio)) score += 20;
+        if (FOREX_TERMS.test(replyText)) score += 10;
+        if (NIGERIA_TERMS.test(bio + " " + location + " " + replyText)) score += 10;
+
+        const commentUrl = "https://x.com/" + commenter.username + "/status/" + reply.id;
+        const displayName = typeof commenter.name === "string" && commenter.name.trim()
+          ? commenter.name.trim().slice(0, 120) + " (@" + commenter.username + ")"
+          : "@" + commenter.username;
+        const replyExcerpt = replyText.replace(/\s+/g, " ").slice(0, 220);
+
+        results.push({
+          display_name: displayName,
+          prospect_type: "forex_interested_person",
+          platform: "x",
+          source_url: commentUrl,
+          product_interest: productInterest,
+          intent_signal: productInterest === "prop_firm" || productInterest === "both" ? "discussing_prop_firms" : productInterest === "tradingview" ? "interested_in_tradingview" : "community_or_partnership",
+          audience_category: "influencer_audience",
+          audience_score: Math.min(100, score),
+          evidence_signals: evidence,
+          relevance_reason: ("Publicly replied to @" + user.username + ". Reply: “" + replyExcerpt + "”. This is a forex-audience signal from the selected account's public conversation, not confirmation that the person trades or is ready to buy.").slice(0, 700),
+          source_title: ("Public reply to @" + user.username + ": " + replyExcerpt).slice(0, 240),
+        });
+      }
+    } catch (error) {
+      errors.push("@" + handle + ": " + (error instanceof Error ? error.message.slice(0, 160) : "X search failed."));
     }
   }
-  return { results, accountsChecked, postsChecked, repliesSeen, repliesSkipped };
+
+  return { results, accountsChecked, postsChecked, repliesSeen, repliesSkipped, errors };
 }
 
 export async function POST(request: Request) {
@@ -457,7 +461,13 @@ export async function POST(request: Request) {
     let xStats = { accountsChecked: 0, postsChecked: 0, repliesSeen: 0, repliesSkipped: 0, error: "" };
     if (xBearerToken && handles.length) {
       const xResult = await discoverXReplies(handles, xBearerToken);
-      xStats = { ...xResult, error: "" };
+      xStats = {
+        accountsChecked: xResult.accountsChecked,
+        postsChecked: xResult.postsChecked,
+        repliesSeen: xResult.repliesSeen,
+        repliesSkipped: xResult.repliesSkipped,
+        error: xResult.errors.join("; ").slice(0, 220),
+      };
       for (const prospect of xResult.results) {
         const sourceKey = normalizeUrl(prospect.source_url);
         if (!sourceKey || seen.has(sourceKey)) continue;

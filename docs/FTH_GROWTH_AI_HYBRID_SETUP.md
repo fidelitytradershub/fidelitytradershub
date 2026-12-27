@@ -186,7 +186,7 @@ To search actual public replies beneath selected forex educator posts, configure
 - `X_API_BEARER_TOKEN`: a server-side X developer API bearer token.
 - `FTH_X_INFLUENCER_HANDLES`: up to three comma-separated public X usernames to monitor for the scheduled search.
 
-The admin can also enter up to three handles during a manual search. When configured, FTH reads a small number of recent public posts from each selected account and searches the public replies within those conversations. X recent-search access is subject to the access tier, rate limits and recent-search window granted to the X developer app. This is not comprehensive coverage of every comment or historical reply.
+The admin can also enter up to three handles during a manual search. When configured, FTH uses X's documented `to:username` search operator to find public replies to those accounts. X Recent Search covers the last seven days and is subject to the developer app's access, rate limits and pay-per-use charges. This does not capture every nested comment or historical reply.
 
 If X API credentials are not configured, broad public-web discovery continues to work, but direct reply scanning is shown as unavailable in the search report.
 

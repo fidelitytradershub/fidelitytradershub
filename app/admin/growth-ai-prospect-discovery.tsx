@@ -248,7 +248,7 @@ export default function FthGrowthAIProspectDiscovery() {
         <input value={influencerHandles} onChange={(event) => setInfluencerHandles(event.target.value.slice(0, 180))} maxLength={180}
           placeholder="Enter up to 3 X usernames, separated by commas (without @)"
           className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white placeholder:text-slate-500" />
-        <span className="mt-1 block text-xs font-normal leading-5 text-slate-400">Direct reply discovery needs an X API Bearer Token in Vercel Production. Without it, FTH searches indexed public web results only.</span>
+        <span className="mt-1 block text-xs font-normal leading-5 text-slate-400">Direct reply discovery needs an X API Bearer Token in Vercel Production. It searches replies from the last seven days. Without the token, FTH searches indexed public web results only.</span>
       </label>
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -293,7 +293,7 @@ export default function FthGrowthAIProspectDiscovery() {
               </div>
             ))}
           </div>
-          {!diagnostics.xApiConfigured && <p className="mt-3 text-xs leading-5 text-amber-300">Direct X comment/reply scanning is not connected yet. Add X_API_BEARER_TOKEN in Vercel Production and provide educator handles to scan conversations under those accounts.</p>}
+          {!diagnostics.xApiConfigured && <p className="mt-3 text-xs leading-5 text-amber-300">Direct X reply scanning is not connected yet. Add X_API_BEARER_TOKEN in Vercel Production and provide up to three educator handles. X recent search covers the last seven days.</p>}
           {diagnostics.xApiError && <p className="mt-3 text-xs leading-5 text-rose-300">X API note: {diagnostics.xApiError}</p>}
         </div>
       )}
