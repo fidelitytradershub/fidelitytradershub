@@ -20,6 +20,9 @@ export const metadata: Metadata = {
   description:
     "Trading tools, prop firm opportunities, TradingView access, flexible Pay Small Small plans and professional trade journaling from Fidelity Traders Hub.",
   applicationName: "Fidelity Traders Hub",
+  other: {
+    "p:domain_verify": "5bf02226c4e746a097b17ca1634def32",
+  },
   icons: {
     icon: "/brand/fidelity-circle-light.png",
     shortcut: "/brand/fidelity-circle-light.png",
