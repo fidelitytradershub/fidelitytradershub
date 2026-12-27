@@ -31,6 +31,8 @@ type SearchDiagnostics = {
   xPostsReturned: number;
   xProfilesIdentified: number;
   xForexPostsMatched: number;
+  xRepliesIncluded: number;
+  xPagesScanned: number;
   xPromotionalPostsSkipped: number;
   xAccountsChecked: number;
   xRepliesScanned: number;
@@ -246,7 +248,7 @@ export default function FthGrowthAIProspectDiscovery() {
         <input value={influencerHandles} onChange={(event) => setInfluencerHandles(event.target.value.slice(0, 180))} maxLength={180}
           placeholder="Enter up to 3 X usernames, separated by commas (without @)"
           className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white placeholder:text-slate-500" />
-        <span className="mt-1 block text-xs font-normal leading-5 text-slate-400">The main X search checks recent public posts from the last seven days. Add up to three forex educator usernames to also inspect replies under those accounts. X API access is required for both search paths.</span>
+        <span className="mt-1 block text-xs font-normal leading-5 text-slate-400">The main X search checks public forex-related posts and replies from the last seven days. Add up to three forex educator usernames to also include other public replies under those accounts, even when the reply itself is brief. X API access is required.</span>
       </label>
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -278,8 +280,10 @@ export default function FthGrowthAIProspectDiscovery() {
             {[
               ["X posts returned", diagnostics.xPostsReturned],
               ["X profiles identified", diagnostics.xProfilesIdentified],
-              ["Forex posts matched", diagnostics.xForexPostsMatched],
-              ["Replies under selected accounts", diagnostics.xRepliesScanned],
+              ["Forex posts and replies matched", diagnostics.xForexPostsMatched],
+              ["Forex-related replies included", diagnostics.xRepliesIncluded],
+              ["X search pages scanned", diagnostics.xPagesScanned],
+              ["Extra replies under selected accounts", diagnostics.xRepliesScanned],
               ["Qualified people", diagnostics.xProspectsQualified],
               ["New candidates saved", diagnostics.newCandidatesSaved],
               ["Duplicates skipped", diagnostics.duplicatesSkipped],
