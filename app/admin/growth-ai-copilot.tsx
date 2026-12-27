@@ -29,6 +29,18 @@ const CHANNEL_LABELS: Record<OutreachChannel, string> = {
   email: "Email (permission required)",
 };
 
+function whatsappNumber(value: string | null): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  let digits = trimmed.replace(/\\D/g, "");
+  if (trimmed.startsWith("00")) digits = digits.slice(2);
+  // Convert a standard Nigerian local mobile number to international format.
+  if (digits.length === 11 && digits.startsWith("0")) digits = "234" + digits.slice(1);
+  // Require a plausible international number; never guess another country's code.
+  if (digits.length < 10 || digits.length > 15) return null;
+  return digits;
+}
+
 function availableChannels(lead: LeadOption): OutreachChannel[] {
   const channels: OutreachChannel[] = [];
   if (lead.source_url && ["x", "tiktok", "instagram", "facebook", "youtube"].includes(lead.source)) {
@@ -58,6 +70,12 @@ export default function FthGrowthAICopilot({ leads, onOutreachLogged }: Props) {
     () => (selectedLead ? availableChannels(selectedLead) : []),
     [selectedLead]
   );
+
+  const whatsappHref = useMemo(() => {
+    if (!selectedLead || channel !== "whatsapp" || !selectedLead.whatsapp_opt_in || !draft.trim()) return "";
+    const number = whatsappNumber(selectedLead.phone);
+    return number ? `https://wa.me/${number}?text=${encodeURIComponent(draft)}` : "";
+  }, [selectedLead, channel, draft]);
 
   useEffect(() => {
     if (!leads.some((lead) => lead.id === selectedLeadId)) {
@@ -244,10 +262,15 @@ export default function FthGrowthAICopilot({ leads, onOutreachLogged }: Props) {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-xs font-black uppercase tracking-wider text-lime-300">Editable AI draft</p>
-              <p className="mt-1 text-xs text-slate-500">Review every claim and replace any placeholder before sending.</p>
+              <p className="mt-1 text-xs text-slate-500">Review the message first. WhatsApp opens with the text filled in; you still press Send yourself.</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => void copyDraft()} className="rounded-lg border border-slate-700 px-3 py-2 text-xs font-bold text-slate-200 hover:border-slate-500">Copy draft</button>
+              {channel === "whatsapp" && whatsappHref && (
+                <a href={whatsappHref} target="_blank" rel="noreferrer" className="rounded-lg bg-lime-400 px-3 py-2 text-xs font-black text-slate-950 hover:bg-lime-300">
+                  Open WhatsApp to send
+                </a>
+              )}
               <button type="button" onClick={() => setDraft("")} className="rounded-lg border border-slate-700 px-3 py-2 text-xs font-bold text-slate-300 hover:border-slate-500">Discard</button>
             </div>
           </div>
