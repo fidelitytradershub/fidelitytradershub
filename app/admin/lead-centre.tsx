@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import FthGrowthAICopilot from "./growth-ai-copilot";
+import FthGrowthAiWorkbench from "./growth-ai-workbench";
 import FthGrowthAIProspectDiscovery from "./growth-ai-prospect-discovery";
 
 type LeadSource = "x" | "tiktok" | "instagram" | "facebook" | "youtube" | "whatsapp" | "website" | "referral" | "other";
@@ -582,6 +583,7 @@ export default function FthLeadCentre() {
           if (lead) await logOutreach(lead, channel);
         }}
       />
+      <FthGrowthAiWorkbench />
 
       {notice && <div role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">{notice}</div>}
       {error && <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">{error}</div>}
