@@ -46,7 +46,7 @@ const PROMOTIONAL_TERMS = /click (the )?link in (my|our|the) bio|link in bio|use
 // One bounded recent-search request keeps each discovery run predictable in usage.
 // Replies to selected educator accounts are queried separately below.
 const BASE_X_SEARCH_QUERY =
-  '(forex OR #forex OR "forex trader" OR "fx trader" OR XAUUSD OR EURUSD OR GBPUSD OR USDJPY OR "price action" OR "market structure" OR "trading setup" OR "technical analysis" OR "trading psychology" OR "funded trader" OR "prop firm") -is:retweet';
+  '(forex OR #forex OR "forex trader" OR "fx trader" OR XAUUSD OR XAGUSD OR EURUSD OR GBPUSD OR USDJPY OR "currency pairs" OR pips OR "gold trading" OR "forex education" OR "forex signals" OR "price action" OR "market structure" OR "trading setup" OR "technical analysis" OR "trading psychology" OR "risk management" OR scalping OR "swing trading" OR "funded trader" OR "prop firm" OR TradingView) -is:retweet';
 const MAX_X_SEARCH_PAGES = 3; // Up to 300 recent posts/replies per run, subject to X API access and rate limits.
 
 function productInterestFromText(text: string): ProductInterest {
@@ -57,7 +57,7 @@ function productInterestFromText(text: string): ProductInterest {
 }
 
 function cleanXHandle(value: string) {
-  return value.trim().replace(/^@/, "").replace(/[^a-zA-Z0-9_]/g, "").slice(0, 20);
+  return value.trim().replace(/^@/, "").replace(/[^a-zA-Z0-9_]/g, "").slice(0, 15);
 }
 
 function xProfileUrl(username: string) {
