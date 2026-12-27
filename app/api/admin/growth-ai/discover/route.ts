@@ -46,7 +46,8 @@ const PROMOTIONAL_TERMS = /click (the )?link in (my|our|the) bio|link in bio|use
 // One bounded recent-search request keeps each discovery run predictable in usage.
 // Replies to selected educator accounts are queried separately below.
 const BASE_X_SEARCH_QUERY =
-  '(forex OR #forex OR "forex trader" OR "fx trader" OR XAUUSD OR EURUSD OR GBPUSD OR USDJPY OR "price action" OR "market structure" OR "trading setup" OR "technical analysis" OR "trading psychology" OR "funded trader" OR "prop firm") -is:retweet -is:reply';
+  '(forex OR #forex OR "forex trader" OR "fx trader" OR XAUUSD OR EURUSD OR GBPUSD OR USDJPY OR "price action" OR "market structure" OR "trading setup" OR "technical analysis" OR "trading psychology" OR "funded trader" OR "prop firm") -is:retweet';
+const MAX_X_SEARCH_PAGES = 3; // Up to 300 recent posts/replies per run, subject to X API access and rate limits.
 
 function productInterestFromText(text: string): ProductInterest {
   const lower = text.toLowerCase();
@@ -157,6 +158,7 @@ function asCandidate(
   postText: string,
   category: "forex_conversation" | "influencer_audience",
   educatorHandle?: string,
+  isReply = false,
 ): ProspectResult {
   const combined = postText + " " + bio + " " + location;
   const productInterest = productInterestFromText(combined);
@@ -165,6 +167,8 @@ function asCandidate(
 
   if (category === "influencer_audience" && educatorHandle) {
     evidence[0] = "Publicly replied to selected forex account @" + educatorHandle + ".";
+  } else if (isReply) {
+    evidence.unshift("Public reply in an X conversation matching forex or trading search terms.");
   }
   if (!NIGERIA_TERMS.test(postText + " " + bio + " " + location)) {
     evidence.push("Nigeria location is not established by this public post or profile.");
@@ -192,7 +196,9 @@ function asCandidate(
     relevance_reason:
       (category === "influencer_audience" && educatorHandle
         ? "Public reply to @" + educatorHandle + ". "
-        : "Public X post. ") +
+        : isReply
+          ? "Public reply in a forex-related X conversation. "
+          : "Public X post. ") +
       "Evidence: “" + excerpt + "”. This indicates forex-audience relevance, not confirmed trader status or buying intent." +
       (!NIGERIA_TERMS.test(postText + " " + bio + " " + location) ? " Nigerian location is unverified." : ""),
   };
@@ -200,63 +206,105 @@ function asCandidate(
 
 async function discoverXPublicPosts(
   bearerToken: string,
-): Promise<{ results: ProspectResult[]; stats: Pick<XSearchStats, "postsReturned" | "profilesIdentified" | "forexPostsMatched" | "promotionalPostsSkipped"> }> {
-  const url = new URL("https://api.x.com/2/tweets/search/recent");
-  url.searchParams.set("query", buildXSearchQuery());
-  url.searchParams.set("max_results", "100");
-  url.searchParams.set("sort_order", "relevancy");
-  url.searchParams.set("post.fields", "author_id,created_at,conversation_id,text");
-  url.searchParams.set("expansions", "author_id");
-  url.searchParams.set("user.fields", "username,name,description,location");
-
-  const payload = await xApiRequest(url, bearerToken);
-  const posts = Array.isArray(payload.data) ? payload.data.filter(isRecord) : [];
-  const usersById = getExpandedUsers(payload);
-  const results: ProspectResult[] = [];
+): Promise<{
+  results: ProspectResult[];
+  stats: {
+    postsReturned: number;
+    profilesIdentified: number;
+    forexPostsMatched: number;
+    repliesIncluded: number;
+    promotionalPostsSkipped: number;
+    pagesScanned: number;
+  };
+}> {
+  const candidateByProfile = new Map<string, ProspectResult>();
+  const userIds = new Set<string>();
+  const seenPostIds = new Set<string>();
+  let postsReturned = 0;
   let forexPostsMatched = 0;
+  let repliesIncluded = 0;
   let promotionalPostsSkipped = 0;
-  const seenProfiles = new Set<string>();
+  let pagesScanned = 0;
+  let nextToken = "";
 
-  for (const post of posts) {
-    if (typeof post.id !== "string" || typeof post.author_id !== "string") continue;
-    const user = usersById.get(post.author_id);
-    if (!user || typeof user.username !== "string") continue;
+  for (let page = 0; page < MAX_X_SEARCH_PAGES; page += 1) {
+    const url = new URL("https://api.x.com/2/tweets/search/recent");
+    url.searchParams.set("query", buildXSearchQuery());
+    url.searchParams.set("max_results", "100");
+    url.searchParams.set("sort_order", "relevancy");
+    url.searchParams.set("post.fields", "author_id,created_at,conversation_id,in_reply_to_user_id,text");
+    url.searchParams.set("expansions", "author_id");
+    url.searchParams.set("user.fields", "username,name,description,location");
+    if (nextToken) url.searchParams.set("next_token", nextToken);
 
-    const username = user.username;
-    const postText = typeof post.text === "string" ? post.text : "";
-    const bio = typeof user.description === "string" ? user.description : "";
-    const location = typeof user.location === "string" ? user.location : "";
-    const combined = postText + " " + bio + " " + location;
+    const payload = await xApiRequest(url, bearerToken);
+    pagesScanned += 1;
+    const posts = Array.isArray(payload.data) ? payload.data.filter(isRecord) : [];
+    postsReturned += posts.length;
+    const usersById = getExpandedUsers(payload);
 
-    if (!postText.trim() || !FOREX_TERMS.test(postText + " " + bio)) continue;
-    if (PROMOTIONAL_TERMS.test(postText)) {
-      promotionalPostsSkipped += 1;
-      continue;
+    for (const post of posts) {
+      if (typeof post.id !== "string" || typeof post.author_id !== "string" || seenPostIds.has(post.id)) continue;
+      seenPostIds.add(post.id);
+      const user = usersById.get(post.author_id);
+      if (!user || typeof user.username !== "string") continue;
+      userIds.add(post.author_id);
+
+      const username = user.username;
+      const postText = typeof post.text === "string" ? post.text : "";
+      const bio = typeof user.description === "string" ? user.description : "";
+      const location = typeof user.location === "string" ? user.location : "";
+      if (!postText.trim() || !FOREX_TERMS.test(postText + " " + bio)) continue;
+      if (PROMOTIONAL_TERMS.test(postText)) {
+        promotionalPostsSkipped += 1;
+        continue;
+      }
+
+      forexPostsMatched += 1;
+      const isReply = typeof post.in_reply_to_user_id === "string";
+      if (isReply) repliesIncluded += 1;
+
+      const candidate = asCandidate(
+        username,
+        typeof user.name === "string" ? user.name : username,
+        bio,
+        location,
+        post.id,
+        postText,
+        "forex_conversation",
+        undefined,
+        isReply,
+      );
+      const profileKey = username.toLowerCase();
+      const previous = candidateByProfile.get(profileKey);
+      if (!previous) {
+        candidateByProfile.set(profileKey, candidate);
+      } else {
+        const mergedEvidence = [...new Set([...previous.evidence_signals, ...candidate.evidence_signals])];
+        const best = candidate.audience_score > previous.audience_score ? candidate : previous;
+        candidateByProfile.set(profileKey, {
+          ...best,
+          evidence_signals: mergedEvidence,
+          relevance_reason: best.relevance_reason.slice(0, 560) +
+            " Additional matching X posts were also found for this profile.",
+        });
+      }
     }
-    forexPostsMatched += 1;
 
-    const profileKey = username.toLowerCase();
-    if (seenProfiles.has(profileKey)) continue;
-    seenProfiles.add(profileKey);
-
-    results.push(asCandidate(
-      username,
-      typeof user.name === "string" ? user.name : username,
-      bio,
-      location,
-      post.id,
-      postText,
-      "forex_conversation",
-    ));
+    const meta = isRecord(payload.meta) ? payload.meta : null;
+    nextToken = meta && typeof meta.next_token === "string" ? meta.next_token : "";
+    if (!nextToken || posts.length === 0) break;
   }
 
   return {
-    results,
+    results: Array.from(candidateByProfile.values()),
     stats: {
-      postsReturned: posts.length,
-      profilesIdentified: usersById.size,
+      postsReturned,
+      profilesIdentified: userIds.size,
       forexPostsMatched,
+      repliesIncluded,
       promotionalPostsSkipped,
+      pagesScanned,
     },
   };
 }
@@ -504,6 +552,8 @@ export async function POST(request: Request) {
       xPostsReturned: publicPostResult.stats.postsReturned,
       xProfilesIdentified: publicPostResult.stats.profilesIdentified,
       xForexPostsMatched: publicPostResult.stats.forexPostsMatched,
+      xRepliesIncluded: publicPostResult.stats.repliesIncluded,
+      xPagesScanned: publicPostResult.stats.pagesScanned,
       xPromotionalPostsSkipped: publicPostResult.stats.promotionalPostsSkipped,
       xAccountsChecked: replyResult.accountsChecked,
       xRepliesScanned: replyResult.repliesScanned,
@@ -516,14 +566,13 @@ export async function POST(request: Request) {
     };
 
     const message = savedCount
-      ? "X discovery checked " + publicPostResult.stats.postsReturned + " recent posts and " +
-        replyResult.repliesScanned + " replies; " + valid.length + " people qualified and " +
+      ? "X discovery scanned " + publicPostResult.stats.postsReturned + " recent posts and replies across " +
+        publicPostResult.stats.pagesScanned + " search page(s); " + valid.length + " people qualified and " +
         savedCount + " new X candidates saved for review."
       : valid.length
         ? "X discovery found " + valid.length + " relevant people, but they were already recorded. No duplicate candidates were added."
-        : "X discovery checked " + publicPostResult.stats.postsReturned +
-          " recent posts and " + replyResult.repliesScanned +
-          " replies. No new candidates met the current evidence rules.";
+        : "X discovery scanned " + publicPostResult.stats.postsReturned +
+          " recent posts and replies. No new candidates met the current evidence rules.";
 
     return Response.json({
       runId: run.id,
