@@ -62,9 +62,25 @@ export default function RegisterPage() {
     // Preserve campaign attribution on the auth account so the verified
     // signup can be matched to the social platform that brought the user in.
     const campaignParams = new URLSearchParams(window.location.search);
+    const referrerHost = (() => {
+      try {
+        return document.referrer ? new URL(document.referrer).hostname.toLowerCase().replace(/^www\\./, "") : "";
+      } catch {
+        return "";
+      }
+    })();
+    const inferredReferrerSource =
+      referrerHost === "x.com" || referrerHost === "twitter.com" ? "x" :
+      referrerHost.includes("tiktok.com") ? "tiktok" :
+      referrerHost.includes("instagram.com") ? "instagram" :
+      referrerHost.includes("facebook.com") ? "facebook" :
+      referrerHost.includes("youtube.com") || referrerHost === "youtu.be" ? "youtube" :
+      referrerHost.includes("reddit.com") ? "reddit" :
+      referrerHost.includes("whatsapp.com") ? "whatsapp" : "";
     const rawSource = (
       campaignParams.get("utm_source") ||
       campaignParams.get("source") ||
+      inferredReferrerSource ||
       "website"
     ).trim().toLowerCase();
     const sourceAliases: Record<string, string> = {
@@ -179,6 +195,10 @@ export default function RegisterPage() {
           <p className="mt-1.5 text-sm text-slate-400 sm:mt-2 sm:text-base">
             Join Fidelity Traders Hub and start your journey.
           </p>
+          <div className="mt-4 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-left">
+            <p className="text-sm font-black text-emerald-200">Get 30 days of Basic Trade Journal FREE</p>
+            <p className="mt-1 text-xs leading-5 text-emerald-100/80">Create your account and verify your email. Your Basic Journal access activates automatically—no payment or manual approval required.</p>
+          </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5">

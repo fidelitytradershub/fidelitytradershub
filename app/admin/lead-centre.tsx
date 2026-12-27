@@ -197,7 +197,7 @@ export default function FthLeadCentre() {
     ] = await Promise.all([
       supabase.from("fth_leads").select("*").order("created_at", { ascending: false }).limit(300),
       supabase.from("fth_lead_activities").select("*").order("created_at", { ascending: false }).limit(30),
-      supabase.from("fth_leads").select("id", { count: "exact", head: true }),
+      supabase.from("fth_lead_activities").select("id", { count: "exact", head: true }).eq("activity_type", "discovered"),
       supabase.from("fth_leads").select("id", { count: "exact", head: true }).eq("status", "qualified"),
       supabase.from("fth_leads").select("id", { count: "exact", head: true }).not("first_contacted_at", "is", null),
       supabase.from("fth_lead_activities").select("id", { count: "exact", head: true }).eq("activity_type", "replied"),
