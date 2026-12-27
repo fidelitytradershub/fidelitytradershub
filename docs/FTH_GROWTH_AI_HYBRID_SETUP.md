@@ -60,6 +60,18 @@ After setting or changing environment variables, redeploy the relevant Vercel pr
 - Trade Journal Pro remains a separate paid upgrade.
 - The AI must not invent prices, discounts, deadlines, scarcity, testimonials, product features, guaranteed funding, pass rates, profits, or financial outcomes.
 
+## Automatic one-month Basic Trade Journal reward
+
+The registration page marks the public FTH offer as `FTH_FREE_JOURNAL_30D` and records available UTM/referrer attribution. A database trigger grants a one-time 30-day Basic Trade Journal reward only when the user verifies their email. The timer starts at `auth.users.email_confirmed_at`, not at form submission.
+
+The trigger also links a discovered lead by email where possible, or creates a new website lead. It records `registered` and `journal_claimed` activities, so the Admin Lead Centre can count verified registrations and activated free journals. WhatsApp and email opt-ins remain false; registration does not imply marketing consent. Existing paid Pro access always takes precedence. After the 30-day reward expires, the access RPC returns `allowed: false` for that promotional entitlement.
+
+Apply this migration after the Lead Centre and prospect-discovery migrations:
+
+`supabase/migrations/20261227095100_fth_growth_journal_trial.sql`
+
+The journal welcome banner reads the community invite from `NEXT_PUBLIC_FTH_COMMUNITY_INVITE_URL`. Set that variable to the official FTH community invite in Vercel when the group link is ready; do not use an assumed or placeholder link.
+
 ## Cost and usage
 
 Each successful draft generation makes an OpenAI Responses API request. Monitor API usage and set a suitable project spend limit in the API platform. ChatGPT subscription billing and API billing are separate.

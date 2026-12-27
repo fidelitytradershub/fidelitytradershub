@@ -23,8 +23,9 @@ const currentMonthBounds = () => {
         end: new Date(Date.UTC(year, month + 1, 1) - nigeriaOffsetMs).toISOString(),
     };
 };
-export default function TradeJournalWorkspace({ plan = "free" }: {
+export default function TradeJournalWorkspace({ plan = "free", trialExpiresAt = null }: {
     plan?: string;
+    trialExpiresAt?: string | null;
 }) {
     const [userId, setUserId] = useState("");
     const [adminOverride, setAdminOverride] = useState(false);
@@ -578,6 +579,14 @@ export default function TradeJournalWorkspace({ plan = "free" }: {
     }
 
     async function saveTrade() {
+        if (trialExpiresAt) {
+            const expiry = new Date(trialExpiresAt).getTime();
+            if (Number.isFinite(expiry) && Date.now() >= expiry) {
+                alert("Your 30-day Basic Trade Journal reward has ended. Upgrade to Trade Journal Pro to continue logging new trades.");
+                window.location.href = "/trade-journal?checkout=pro";
+                return;
+            }
+        }
         if (!hasProAccess) {
             const month = currentMonthBounds();
             const { count, error: usageError } = await supabase

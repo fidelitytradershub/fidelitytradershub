@@ -309,7 +309,14 @@ export default function TradeJournalPage() {
             )}
           </section>
         )}
-        <TradeJournalWorkspace plan={effectivePlan} />
+        <TradeJournalWorkspace
+          plan={effectivePlan}
+          trialExpiresAt={
+            journalAccess?.source === "fth_free_journal_offer"
+              ? journalAccess.expires_at ?? null
+              : null
+          }
+        />
       </main>
     );
   }
