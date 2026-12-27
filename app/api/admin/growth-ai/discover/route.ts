@@ -67,7 +67,7 @@ function productInterestFromText(text: string): ProductInterest {
 }
 
 function cleanXHandle(value: string) {
-  return value.trim().replace(/^@/, "").replace(/[^a-zA-Z0-9_]/g, "").slice(0, 15);
+  return value.trim().replace(/^@/, "").replace(/[^a-zA-Z0-9_]/g, "").slice(0, 20);
 }
 
 function xProfileUrl(username: string) {
@@ -78,12 +78,9 @@ function xPostUrl(username: string, postId: string) {
   return xProfileUrl(username) + "/status/" + postId;
 }
 
-function buildXSearchQuery(description: string) {
-  // The default audience is Nigeria-focused, but people are not excluded solely
-  // because their profile has no stated location. The location remains an evidence signal.
-  if (NIGERIA_TERMS.test(description)) {
-    return BASE_X_SEARCH_QUERY + " (Nigeria OR Nigerian OR Naija OR Lagos OR Abuja OR Kano)";
-  }
+function buildXSearchQuery() {
+  // Search broadly across X. Nigeria-related profile/location signals improve the
+  // score, but do not exclude people whose posts do not mention their country.
   return BASE_X_SEARCH_QUERY;
 }
 
@@ -95,9 +92,16 @@ function classifyIntent(text: string): IntentSignal {
   return "unclear";
 }
 
-function candidateScore(postText: string, bio: string, location: string) {
-  const evidence: string[] = ["Authored a public X post about forex or trading."];
-  let score = 52;
+function candidateScore(
+  postText: string,
+  bio: string,
+  location: string,
+  category: "forex_conversation" | "influencer_audience",
+) {
+  const evidence: string[] = category === "influencer_audience"
+    ? ["Publicly replied to a selected forex educator or large forex account."]
+    : ["Authored a public X post about forex or trading."];
+  let score = category === "influencer_audience" ? 45 : 52;
 
   if (FOREX_TERMS.test(bio)) {
     score += 18;
@@ -167,11 +171,11 @@ function asCandidate(
 ): ProspectResult {
   const combined = postText + " " + bio + " " + location;
   const productInterest = productInterestFromText(combined);
-  const scored = candidateScore(postText, bio, location);
+  const scored = candidateScore(postText, bio, location, category);
   const evidence = [...scored.evidence];
 
   if (category === "influencer_audience" && educatorHandle) {
-    evidence.unshift("Publicly replied to selected forex account @" + educatorHandle + ".");
+    evidence[0] = "Publicly replied to selected forex account @" + educatorHandle + ".";
   }
   if (!NIGERIA_TERMS.test(postText + " " + bio + " " + location)) {
     evidence.push("Nigeria location is not established by this public post or profile.");
@@ -210,10 +214,10 @@ async function discoverXPublicPosts(
   description: string,
 ): Promise<{ results: ProspectResult[]; stats: Pick<XSearchStats, "postsReturned" | "profilesIdentified" | "forexPostsMatched" | "promotionalPostsSkipped"> }> {
   const url = new URL("https://api.x.com/2/tweets/search/recent");
-  url.searchParams.set("query", buildXSearchQuery(description));
+  url.searchParams.set("query", buildXSearchQuery());
   url.searchParams.set("max_results", "100");
   url.searchParams.set("sort_order", "relevancy");
-  url.searchParams.set("tweet.fields", "author_id,created_at,conversation_id,text");
+  url.searchParams.set("post.fields", "author_id,created_at,conversation_id,text");
   url.searchParams.set("expansions", "author_id");
   url.searchParams.set("user.fields", "username,name,description,location");
 
@@ -292,7 +296,7 @@ async function discoverXReplies(handles: string[], bearerToken: string) {
       replyUrl.searchParams.set("query", "to:" + target.username + " -from:" + target.username + " -is:retweet");
       replyUrl.searchParams.set("max_results", "100");
       replyUrl.searchParams.set("sort_order", "relevancy");
-      replyUrl.searchParams.set("tweet.fields", "author_id,created_at,conversation_id,in_reply_to_user_id,referenced_tweets,text");
+      replyUrl.searchParams.set("post.fields", "author_id,created_at,conversation_id,in_reply_to_user_id,referenced_posts,text");
       replyUrl.searchParams.set("expansions", "author_id");
       replyUrl.searchParams.set("user.fields", "username,name,description,location");
       const replyPayload = await xApiRequest(replyUrl, bearerToken);
@@ -301,7 +305,7 @@ async function discoverXReplies(handles: string[], bearerToken: string) {
 
       for (const reply of replies) {
         if (typeof reply.id !== "string" || typeof reply.author_id !== "string") continue;
-        const references = Array.isArray(reply.referenced_tweets) ? reply.referenced_tweets.filter(isRecord) : [];
+        const references = Array.isArray(reply.referenced_posts) ? reply.referenced_posts.filter(isRecord) : [];
         const directlyRepliesToTarget = reply.in_reply_to_user_id === target.id;
         const hasReplyReference = references.some((item) => item.type === "replied_to");
         if (!directlyRepliesToTarget && !hasReplyReference) continue;
@@ -321,16 +325,9 @@ async function discoverXReplies(handles: string[], bearerToken: string) {
         const location = typeof commenter.location === "string" ? commenter.location : "";
         const combined = postText + " " + bio + " " + location;
 
-        // Replying to an explicitly selected forex account is itself a useful
-        // audience signal. We still retain the comment text and profile evidence.
-        const scoredSignal = FOREX_TERMS.test(postText + " " + bio);
-        const nameOrBioSignal = DIRECT_FOREX_IDENTITY.test(bio) || INSTRUMENT_TERMS.test(postText + " " + bio);
-        if (!scoredSignal && !nameOrBioSignal) {
-          // Do not assume every reply to a large account is a forex-interested person.
-          // The account is a seed, but the comment must show at least some relevant context.
-          repliesSkipped += 1;
-          continue;
-        }
+        // Any resolved public reply to a selected forex account can enter the
+        // broad audience queue. The seed account is the relevance signal; the
+        // dashboard does not label the commenter as a verified trader or buyer.
 
         results.push(asCandidate(
           commenter.username,
