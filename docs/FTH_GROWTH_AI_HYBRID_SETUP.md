@@ -66,14 +66,13 @@ Each successful draft generation makes an OpenAI Responses API request. Monitor 
 
 ## Not included in this release
 
-- Automatic X, TikTok, Instagram, Facebook or YouTube discovery.
-- Automatic social publishing or scheduling.
-- WhatsApp Business API or email campaign delivery.
-- Automated follow-up sequences.
-- Paid-ad integrations.
-- Automatic website registration or free-journal conversion attribution.
+- Guaranteed coverage of every post or account on social platforms; public web search only returns indexed pages.
+- Automatic private DMs, WhatsApp Business API campaigns or email campaigns.
+- Automatic social publishing or paid-ad integrations.
+- Fully automated multi-step sales follow-up sequences.
+- Automatic confirmation that a person joined a private WhatsApp/Telegram group; community joins are recorded when confirmed by the FTH team.
 
-These should be added only after the human-reviewed flow is tested and the necessary platform accounts, permissions, and event integrations are confirmed.
+These require additional platform permissions, approved delivery accounts, and further integration work.
 
 
 ## Public prospect discovery — first acquisition milestone
@@ -118,3 +117,44 @@ Before the schedule can run:
 5. Deploy the reviewed change to production.
 
 Vercel Cron Jobs use UTC. On Hobby plans, the job can run at any point within the scheduled hour; check the Cron Jobs page in the Vercel project after deployment to confirm it is registered and review its run history. The job only discovers and records public-source candidates; it never sends messages. The route checks for an existing run for the same daily query before starting another search.
+
+
+## Automatic one-month Basic Trade Journal signup reward
+
+The registration page attaches the FTH free-journal offer code and campaign attribution to new signups. The reward is **not** activated merely by submitting the registration form: it is automatically granted when Supabase confirms the signup email. The customer does not need a separate admin approval or reward claim.
+
+Apply these migrations in order in the Supabase SQL Editor:
+
+1. `supabase/migrations/20261226170000_fth_lead_centre.sql`
+2. `supabase/migrations/20261226181500_fth_growth_ai_prospect_discovery.sql`
+3. `supabase/migrations/20261227090000_fth_free_journal_signup_offer.sql`
+
+The reward migration:
+- Creates a one-time reward record per auth user.
+- Starts a 30-day Basic Trade Journal period at email confirmation.
+- Never grants Trade Journal Pro.
+- Makes the journal access page recognise the reward and stop treating it as active after expiry.
+- Creates the FTH Lead Centre registration and free-journal activation activities exactly once.
+- Records the UTM/source fields passed through the registration URL.
+- Does not turn on WhatsApp or email marketing consent.
+
+For source attribution, use signup links with `utm_source=x`, `utm_source=tiktok`, `utm_source=instagram`, or `utm_source=facebook` (and a `utm_campaign`, such as `fth-free-journal`). The registration form saves those values with the signup so the verified registration can be counted under its source.
+
+### FTH community invitation
+
+Set `NEXT_PUBLIC_FTH_COMMUNITY_INVITE_URL` in Vercel to the approved FTH WhatsApp or Telegram group invitation URL. The active free-journal page displays a **Join FTH Community** button only when this value is configured. No group invite URL has been hardcoded.
+
+The reward starts after email confirmation, not at the moment the user submits the form. The user then signs in to access the journal. If email confirmation is disabled in Supabase for a particular environment, the auth confirmation field is set at account creation and the trigger grants the offer immediately.
+
+### Test checklist
+
+1. Use a new test email and register through the Preview site with a source-tagged URL, for example `/register?utm_source=x&utm_campaign=fth-free-journal`.
+2. Confirm that the reward has **not** appeared before email confirmation.
+3. Confirm the email, then sign in.
+4. Open `/trade-journal` and confirm the Basic workspace opens with the free access end date.
+5. Confirm Trade Journal Pro is not shown as granted.
+6. In Admin → Lead Centre, confirm one registration and one free-journal activation are recorded, with X as the source.
+7. Confirm WhatsApp and email opt-in remain false.
+8. Configure the community invitation URL and confirm the button opens the approved group link.
+
+Do not use an existing customer account for the first test. The one-time reward is intentionally not reissued to the same user.
