@@ -82,9 +82,7 @@ const SOURCE_BY_PLATFORM: Record<Platform, string> = {
 };
 
 export default function FthGrowthAIProspectDiscovery() {
-  const [query, setQuery] = useState(
-    "Find Nigerian forex-interested people on X: public profiles, original posts and replies about forex, chart analysis, XAUUSD, GBPUSD, price action, trading setups and trading psychology. Do not require them to be ready to buy. Exclude vendors, advertisements, referral promotions and spam."
-  );
+  const query = "Find Nigerian forex-interested people on X: public profiles, original posts and replies about forex, chart analysis, XAUUSD, GBPUSD, price action, trading setups and trading psychology. Do not require them to be ready to buy. Exclude vendors, advertisements, referral promotions and spam.";
   const [influencerHandles, setInfluencerHandles] = useState("");
   const [diagnostics, setDiagnostics] = useState<SearchDiagnostics | null>(null);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
@@ -117,11 +115,6 @@ export default function FthGrowthAIProspectDiscovery() {
   }, [loadCandidates]);
 
   async function discoverProspects() {
-    if (query.trim().length < 12) {
-      setError("Describe the X forex audience you want to discover.");
-      return;
-    }
-
     setSearching(true);
     setError("");
     setNotice("");
@@ -244,17 +237,9 @@ export default function FthGrowthAIProspectDiscovery() {
         </div>
       </div>
 
-      <label className="mt-5 block text-sm font-semibold text-slate-300">
-        Which forex audience should we find on X?
-        <textarea
-          value={query}
-          onChange={(event) => setQuery(event.target.value.slice(0, 450))}
-          rows={3}
-          maxLength={450}
-          className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm leading-6 text-white placeholder:text-slate-500"
-          placeholder="Find people on X discussing forex, currencies, charts and trading."
-        />
-      </label>
+      <div className="mt-5 rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm leading-6 text-slate-300">
+        <span className="font-semibold text-white">Search scope:</span> X public profiles and original posts about forex, currency pairs, XAUUSD, GBPUSD, charts, price action, trading setups and trading psychology. Buyer intent is not required.
+      </div>
 
       <label className="mt-4 block text-sm font-semibold text-slate-300">
         X forex educators or large accounts to monitor (optional)
