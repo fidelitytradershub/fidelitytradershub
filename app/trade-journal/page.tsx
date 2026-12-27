@@ -7,7 +7,14 @@ import TradeJournalWorkspace from "./TradeJournalWorkspace";
 type Plan = { id:string; name:string; description:string|null; billing_period:string; price:number; currency:string };
 type Preview = { valid:boolean; code_type?:"none"|"discount"|"referral"; gross_amount?:number; discount_amount?:number; net_amount?:number; message?:string; partner_name?:string };
 type PaymentRequest = { depositId:string; amount:number; currency:string; reference:string; bankName:string; accountName:string; accountNumber:string; instructions:string; productLabel:string };
-type JournalAccess = { allowed?: boolean; plan?: "free" | "pro"; source?: string };
+type JournalAccess = {
+  allowed?: boolean;
+  plan?: "free" | "pro";
+  source?: string;
+  has_grant?: boolean;
+  expires_at?: string;
+  days_remaining?: number;
+};
 
 const money = (currency:string, value:number) => `${currency} ${Number(value || 0).toLocaleString()}`;
 
@@ -87,8 +94,26 @@ export default function TradeJournalPage() {
         source: "admin",
       };
     } else if (auth.user) {
-      const { data, error } = await supabase.rpc("get_my_trade_journal_access");
-      if (!error) access = data as JournalAccess;
+      const [existingAccessResult, freeRewardResult] = await Promise.all([
+        supabase.rpc("get_my_trade_journal_access"),
+        supabase.rpc("get_my_fth_free_journal_access"),
+      ]);
+
+      if (!existingAccessResult.error) {
+        access = existingAccessResult.data as JournalAccess;
+      }
+
+      const freeReward = !freeRewardResult.error
+        ? (freeRewardResult.data as JournalAccess | null)
+        : null;
+
+      // Paid Pro always takes precedence. For a user who received this
+      // promotion, the 30-day reward becomes the source of truth for Free
+      // access, including after expiry. Existing users without this offer
+      // continue to use the site's existing journal entitlement.
+      if (access?.plan !== "pro" && freeReward?.has_grant) {
+        access = freeReward;
+      }
     }
 
     setJournalAccess(access);
@@ -249,7 +274,44 @@ export default function TradeJournalPage() {
   const effectivePlan = journalAccess?.plan === "pro" ? "pro" : "free";
 
   if (journalAccess?.allowed && !forceCheckout) {
-    return <TradeJournalWorkspace plan={effectivePlan} />;
+    const promoExpiry = journalAccess.source === "fth_free_journal_offer" && journalAccess.expires_at
+      ? new Date(journalAccess.expires_at).toLocaleDateString("en-NG", {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        })
+      : null;
+    const communityInvite = process.env.NEXT_PUBLIC_FTH_COMMUNITY_INVITE_URL;
+
+    return (
+      <main className="min-h-screen bg-[#07111f] px-4 py-5 text-white sm:px-6 sm:py-8">
+        {promoExpiry && (
+          <section className="mx-auto mb-5 flex max-w-7xl flex-col gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="font-black text-emerald-200">Your free Basic Trade Journal is active</p>
+              <p className="mt-1 text-sm text-emerald-100/80">
+                Your 30-day access ends on {promoExpiry}. This is the Basic plan; Trade Journal Pro remains a separate paid upgrade.
+              </p>
+            </div>
+            {communityInvite ? (
+              <a
+                href={communityInvite}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex shrink-0 items-center justify-center rounded-xl bg-[#b7ff00] px-4 py-3 text-sm font-black text-[#061006]"
+              >
+                Join FTH Community
+              </a>
+            ) : (
+              <p className="max-w-xs text-xs leading-5 text-emerald-100/70">
+                The community invitation will appear here once the FTH group link is configured.
+              </p>
+            )}
+          </section>
+        )}
+        <TradeJournalWorkspace plan={effectivePlan} />
+      </main>
+    );
   }
 
   return (
