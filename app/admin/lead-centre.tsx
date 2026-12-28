@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { supabase } from "@/lib/supabaseClient";
 import FthGrowthAICopilot from "./growth-ai-copilot";
 import FthGrowthAiWorkbench from "./growth-ai-workbench";
-import FthGrowthAIProspectDiscovery from "./growth-ai-prospect-discovery";
+import FthGrowthAiSimple from "./growth-ai-simple";
 
 type LeadSource = "x" | "tiktok" | "instagram" | "facebook" | "youtube" | "whatsapp" | "website" | "referral" | "other";
 type ProductInterest = "prop_firm" | "tradingview" | "both" | "unknown";
@@ -538,12 +538,11 @@ export default function FthLeadCentre() {
   }
 
   const metrics = [
-    { label: "People found", value: counts.discovered, helper: "Saved in your list", tone: "text-white" },
-    { label: "People contacted", value: counts.contacted, helper: "Outreach recorded", tone: "text-blue-300" },
-    { label: "Website registrations", value: counts.registered, helper: "Verified signups", tone: "text-emerald-300" },
-    { label: "Free journals activated", value: counts.journalClaims, helper: "30-day rewards granted", tone: "text-emerald-300" },
-    { label: "Community joins", value: counts.whatsappJoins, helper: "WhatsApp joins recorded", tone: "text-green-300" },
-    { label: "Paying customers", value: counts.purchases, helper: "Purchases recorded", tone: "text-amber-300" },
+    { label: "Found", value: counts.discovered, helper: "Traders saved", tone: "text-white" },
+    { label: "Contacted", value: counts.contacted, helper: "You messaged them", tone: "text-blue-300" },
+    { label: "Registered", value: counts.registered, helper: "On fidelitytradershub.com", tone: "text-emerald-300" },
+    { label: "Joined", value: counts.whatsappJoins, helper: "WhatsApp group", tone: "text-green-300" },
+    { label: "Paid", value: counts.purchases, helper: "Bought a product", tone: "text-amber-300" },
   ];
 
   return (
@@ -554,7 +553,7 @@ export default function FthLeadCentre() {
             <p className="text-xs font-black uppercase tracking-[.18em] text-lime-300">FTH growth workspace</p>
             <h2 className="mt-2 text-3xl font-black sm:text-4xl">FTH Customer Finder</h2>
             <p className="mt-3 text-sm leading-6 text-slate-300">
-              Find Nigerian forex traders who may need FTH Prop Firm accounts or TradingView. Review them, follow up appropriately, and track who registers and buys.
+              Find Nigerian forex traders, message them personally, get them registered, into the WhatsApp group, and buying FTH products.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -572,10 +571,10 @@ export default function FthLeadCentre() {
       </div>
 
       <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm leading-6 text-amber-100">
-        <strong>Live on fidelitytradershub.com:</strong> FTH admins can search public posts and review potential customers here. Results are possible customers, not confirmed buyers. Messages are not sent automatically. A phone number collected during registration does not by itself authorize promotional contact; WhatsApp and email marketing require separate, explicit opt-in.
+        <strong>Simple rule:</strong> free public conversations first, no X credits, no scraped numbers. WhatsApp/email only with explicit consent. You approve and send every message yourself.
       </div>
 
-      <FthGrowthAIProspectDiscovery />
+      <FthGrowthAiSimple onAddPerson={() => setShowForm(true)} />
       <FthGrowthAICopilot
         leads={leads}
         onOutreachLogged={async (leadId, channel) => {
@@ -599,7 +598,7 @@ export default function FthLeadCentre() {
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {metrics.map((metric) => (
           <div key={metric.label} className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
             <p className="text-xs font-bold uppercase tracking-wide text-slate-400">{metric.label}</p>
@@ -706,7 +705,7 @@ export default function FthLeadCentre() {
             {!loading && filteredLeads.length === 0 && (
               <div className="rounded-2xl border border-dashed border-slate-700 p-8 text-center">
                 <p className="font-bold text-white">No prospects yet</p>
-                <p className="mt-1 text-sm text-slate-400">Run a search above to find public trading discussions, or add someone who contacted FTH directly.</p>
+                <p className="mt-1 text-sm text-slate-400">Use the free searches above, share the registration link, or add someone who contacted FTH directly.</p>
               </div>
             )}
             {filteredLeads.map((lead) => {
