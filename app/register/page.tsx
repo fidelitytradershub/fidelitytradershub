@@ -14,6 +14,8 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [creatingAccount, setCreatingAccount] = useState(false);
+  const [whatsappOptIn, setWhatsappOptIn] = useState(false);
+  const [emailOptIn, setEmailOptIn] = useState(false);
 
   async function handleSubmit(
     event: React.FormEvent<HTMLFormElement>
@@ -122,6 +124,9 @@ export default function RegisterPage() {
           fth_acquisition_content: (campaignParams.get("utm_content") || "").slice(0, 120),
           fth_acquisition_url: safeReferrer,
           fth_landing_page: window.location.pathname,
+          fth_whatsapp_opt_in: whatsappOptIn,
+          fth_email_opt_in: emailOptIn,
+          fth_consent_recorded_at: whatsappOptIn || emailOptIn ? new Date().toISOString() : null,
         },
         emailRedirectTo: `${window.location.origin}/logins`,
       },
@@ -335,6 +340,14 @@ export default function RegisterPage() {
             />
           </div>
 
+          <label className="flex items-start gap-3 text-sm text-slate-300">
+            <input type="checkbox" checked={whatsappOptIn} onChange={(e) => setWhatsappOptIn(e.target.checked)} className="mt-1 h-4 w-4 accent-emerald-400" />
+            <span>Yes, Fidelity Traders Hub may message me on WhatsApp about prop firm accounts, TradingView and community updates. (Optional)</span>
+          </label>
+          <label className="flex items-start gap-3 text-sm text-slate-300">
+            <input type="checkbox" checked={emailOptIn} onChange={(e) => setEmailOptIn(e.target.checked)} className="mt-1 h-4 w-4 accent-emerald-400" />
+            <span>Yes, email me Fidelity Traders Hub offers and updates. (Optional)</span>
+          </label>
           <p className="text-center text-xs leading-5 text-emerald-300">
             Register and verify your email to receive 30 days of Basic Trade Journal access automatically. No payment or separate application is required.
           </p>

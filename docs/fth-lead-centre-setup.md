@@ -62,3 +62,16 @@ Do not name the secret `NEXT_PUBLIC_OPENAI_API_KEY`, do not put it in browser co
 The AI request uses the prospect's name/public handle, source, public source URL, declared product interest, pipeline status and the public/conversation context entered by an admin. It does not send the stored phone number, email address or consent note to OpenAI. Do not paste private messages, passwords, financial account details or sensitive personal information into the context field.
 
 Automated discovery of public buying-intent posts, automatic social replies, WhatsApp Business sending, email delivery and automatic free-journal registration attribution are not part of this phase. They require separate platform/provider connections and permission-aware implementation. The current workflow is intentionally human-approved and manually sent.
+
+## Simple Growth AI (28 Dec 2026 rebuild)
+
+Dashboard shows only five numbers: Found, Contacted, Registered, Joined, Paid.
+Free public-conversation searches (X/TikTok/YouTube/Facebook) replace paid X API
+discovery as the default; X credits are not required. Share the registration
+link; traders supply phone number and optional WhatsApp/email consent at
+registration (stored in auth metadata as fth_whatsapp_opt_in / fth_email_opt_in).
+No scraped numbers, no automatic sending: admin copies/edits a human template
+or AI draft, approves, and sends manually. WhatsApp group:
+https://chat.whatsapp.com/F00u9rV9jx26kLTmyJtLtB
+OPENAI_API_KEY (Vercel Production, server-side only) is needed only for AI
+draft generation; templates work without it.
