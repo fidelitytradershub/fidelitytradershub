@@ -127,6 +127,7 @@ export default function RegisterPage() {
           fth_whatsapp_opt_in: whatsappOptIn,
           fth_email_opt_in: emailOptIn,
           fth_consent_recorded_at: whatsappOptIn || emailOptIn ? new Date().toISOString() : null,
+          fth_lead_id: campaignParams.get("lead") || campaignParams.get("utm_content") || null,
         },
         emailRedirectTo: `${window.location.origin}/logins`,
       },

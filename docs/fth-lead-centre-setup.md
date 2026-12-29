@@ -75,3 +75,36 @@ or AI draft, approves, and sends manually. WhatsApp group:
 https://chat.whatsapp.com/F00u9rV9jx26kLTmyJtLtB
 OPENAI_API_KEY (Vercel Production, server-side only) is needed only for AI
 draft generation; templates work without it.
+
+
+## Autonomous sourcing engine v2 (29 Dec 2026)
+
+Daily Vercel Cron 07:00 UTC (08:00 Nigeria) calls
+`/api/admin/growth-ai/source`. It finds public Nigerian forex prospects
+from official APIs only, scores intent, deduplicates, inserts them into
+`fth_leads` (Found), logs `discovered` activity, and creates a
+human message draft in `fth_lead_message_drafts` for admin approval.
+Nothing is ever sent automatically; no phone numbers are scraped.
+
+- YouTube: official Data API v3 (free quota). Needs `YOUTUBE_API_KEY`
+  in Vercel Production. Searches Nigerian forex videos and reads public
+  comments for intent.
+- X: recent search only if `X_API_BEARER_TOKEN` has credits. Depleted
+  credits are reported as a blocker; do not buy credits without approval.
+- TikTok/Facebook: no free official public-conversation search API.
+  Prospects found by the scheduled research agent enter via admin
+  seed ingest (`seedProspects`) for the same qualification/dedupe/draft
+  pipeline. Never scrape or use fake accounts.
+- Drafts contain a tracked registration link (`lead=<id>`) and tracked
+  WhatsApp join link (`/api/funnel/whatsapp?lead=<id>`). Registration
+  links back to the sourced lead and copies explicit opt-in consent;
+  WhatsApp clicks are logged as `whatsapp_click` (confirm actual group
+  membership before marking Joined).
+- Required Vercel Production env: `CRON_SECRET`,
+  `SUPABASE_SERVICE_ROLE_KEY`, `YOUTUBE_API_KEY` (free). Optional:
+  `X_API_BEARER_TOKEN`, `OPENAI_API_KEY` (AI drafts; templates work
+  without it).
+- Apply migration `20261229090000_fth_sourcing_v2.sql` in Supabase.
+- Dashboard: Found = discovered activity, Contacted = first_contacted_at,
+  Registered/Joined/Paid = confirmed activities. Clients are not
+  guaranteed; admin approves and sends every message manually.
