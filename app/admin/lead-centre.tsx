@@ -2,8 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabaseClient";
-import FthGrowthAICopilot from "./growth-ai-copilot";
-import FthGrowthAiWorkbench from "./growth-ai-workbench";
 import FthGrowthAiSimple from "./growth-ai-simple";
 
 type LeadSource = "x" | "tiktok" | "instagram" | "facebook" | "youtube" | "whatsapp" | "website" | "referral" | "other";
@@ -550,8 +548,8 @@ export default function FthLeadCentre() {
       <div className="rounded-3xl border border-slate-800 bg-slate-900 p-6 sm:p-8">
         <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
           <div className="max-w-3xl">
-            <p className="text-xs font-black uppercase tracking-[.18em] text-lime-300">FTH growth workspace</p>
-            <h2 className="mt-2 text-3xl font-black sm:text-4xl">FTH Customer Finder</h2>
+            <p className="text-xs font-black uppercase tracking-[.18em] text-lime-300">Simple Growth AI</p>
+            <h2 className="mt-2 text-3xl font-black sm:text-4xl">Get clients, simple</h2>
             <p className="mt-3 text-sm leading-6 text-slate-300">
               Find Nigerian forex traders, message them personally, get them registered, into the WhatsApp group, and buying FTH products.
             </p>
@@ -574,15 +572,17 @@ export default function FthLeadCentre() {
         <strong>Simple rule:</strong> free public conversations first, no X credits, no scraped numbers. WhatsApp/email only with explicit consent. You approve and send every message yourself.
       </div>
 
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        {metrics.map((metric) => (
+          <div key={metric.label} className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
+            <p className="text-xs font-bold uppercase tracking-wide text-slate-400">{metric.label}</p>
+            <p className={`mt-2 text-3xl font-black tabular-nums ${metric.tone}`}>{loading ? "…" : metric.value.toLocaleString("en-NG")}</p>
+            <p className="mt-1 text-xs text-slate-500">{metric.helper}</p>
+          </div>
+        ))}
+      </div>
+
       <FthGrowthAiSimple onAddPerson={() => setShowForm(true)} />
-      <FthGrowthAICopilot
-        leads={leads}
-        onOutreachLogged={async (leadId, channel) => {
-          const lead = leads.find((candidate) => candidate.id === leadId);
-          if (lead) await logOutreach(lead, channel);
-        }}
-      />
-      <FthGrowthAiWorkbench />
 
       {notice && <div role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200">{notice}</div>}
       {error && <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">{error}</div>}
@@ -598,15 +598,6 @@ export default function FthLeadCentre() {
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        {metrics.map((metric) => (
-          <div key={metric.label} className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
-            <p className="text-xs font-bold uppercase tracking-wide text-slate-400">{metric.label}</p>
-            <p className={`mt-2 text-3xl font-black tabular-nums ${metric.tone}`}>{loading ? "…" : metric.value.toLocaleString("en-NG")}</p>
-            <p className="mt-1 text-xs text-slate-500">{metric.helper}</p>
-          </div>
-        ))}
-      </div>
 
       {showForm && (
         <form onSubmit={addLead} className="rounded-3xl border border-slate-800 bg-slate-900 p-5 sm:p-7">
