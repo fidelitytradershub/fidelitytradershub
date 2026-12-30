@@ -31,6 +31,14 @@ type Lead = {
   updated_at: string;
 };
 
+type MessageDraft = {
+  id: string;
+  lead_id: string;
+  draft_text: string;
+  status: string;
+  created_at: string;
+};
+
 type Activity = {
   id: string;
   lead_id: string;
@@ -154,6 +162,8 @@ function statusClass(status: LeadStatus) {
 export default function FthLeadCentre() {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [activities, setActivities] = useState<Activity[]>([]);
+  const [draftsByLead, setDraftsByLead] = useState<Record<string, MessageDraft>>({});
+  const [copiedLeadId, setCopiedLeadId] = useState<string | null>(null);
   const [counts, setCounts] = useState({
     discovered: 0,
     qualified: 0,
@@ -193,6 +203,7 @@ export default function FthLeadCentre() {
       journalResult,
       whatsappResult,
       purchasesResult,
+      draftsResult,
     ] = await Promise.all([
       supabase.from("fth_leads").select("*").order("created_at", { ascending: false }).limit(300),
       supabase.from("fth_lead_activities").select("*").order("created_at", { ascending: false }).limit(30),
@@ -204,6 +215,7 @@ export default function FthLeadCentre() {
       supabase.from("fth_lead_activities").select("id", { count: "exact", head: true }).eq("activity_type", "journal_claimed"),
       supabase.from("fth_lead_activities").select("id", { count: "exact", head: true }).eq("activity_type", "whatsapp_joined"),
       supabase.from("fth_lead_activities").select("id", { count: "exact", head: true }).eq("activity_type", "purchased"),
+      supabase.from("fth_lead_message_drafts").select("id, lead_id, draft_text, status, created_at").order("created_at", { ascending: false }).limit(300),
     ]);
 
     const firstError = [
@@ -222,6 +234,11 @@ export default function FthLeadCentre() {
     }
 
     setDatabaseReady(true);
+    const latestDrafts: Record<string, MessageDraft> = {};
+    for (const draft of (draftsResult.data ?? []) as MessageDraft[]) {
+      if (!latestDrafts[draft.lead_id]) latestDrafts[draft.lead_id] = draft;
+    }
+    setDraftsByLead(latestDrafts);
     setLeads((leadsResult.data ?? []) as Lead[]);
     setActivities((activitiesResult.data ?? []) as Activity[]);
     setCounts({
@@ -258,6 +275,18 @@ export default function FthLeadCentre() {
     () => new Map(leads.map((lead) => [lead.id, lead.full_name])),
     [leads]
   );
+
+  async function copyDraft(lead: Lead) {
+    const draft = draftsByLead[lead.id];
+    if (!draft) return;
+    try {
+      await navigator.clipboard.writeText(draft.draft_text);
+      setCopiedLeadId(lead.id);
+      setNotice(`Message for ${lead.full_name} copied. Paste it on ${SOURCE_LABELS[lead.source]}, then log completed outreach.`);
+    } catch {
+      setError("Copy failed in this browser. Select the message text and copy it manually.");
+    }
+  }
 
   async function addLead(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -704,28 +733,46 @@ export default function FthLeadCentre() {
               const selectedChannel = selectedOutreachChannels[lead.id] ?? outreachChannels[0] ?? "public_social";
               const busy = loggingLeadId === lead.id;
               return (
-                <article key={lead.id} className="rounded-2xl border border-slate-800 bg-slate-950 p-4 sm:p-5">
-                  <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                    <div className="min-w-0">
+                <article key={lead.id} className="min-w-0 overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 p-4 sm:p-5">
+                  <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_230px] lg:items-start">
+                    <div className="min-w-0 max-w-full">
                       <div className="flex flex-wrap items-center gap-2">
                         <h4 className="break-words font-black text-white">{lead.full_name}</h4>
                         <span className={`rounded-full border px-2.5 py-1 text-[11px] font-bold ${statusClass(lead.status)}`}>{STATUS_LABELS[lead.status]}</span>
                       </div>
-                      {lead.social_handle && <p className="mt-1 text-sm text-slate-400">{lead.social_handle}</p>}
+                      {lead.social_handle && <p className="mt-1 break-all text-sm text-slate-400">{lead.social_handle}</p>}
                       <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-400">
                         <span>{SOURCE_LABELS[lead.source]}</span>
                         <span>{INTEREST_LABELS[lead.product_interest]}</span>
                         <span>Added {formatDate(lead.created_at)}</span>
                       </div>
                       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
-                        {lead.email && <span className="text-slate-300">{lead.email}{lead.email_opt_in ? " · email opt-in" : " · no email opt-in"}</span>}
-                        {lead.phone && <span className="text-slate-300">{lead.phone}{lead.whatsapp_opt_in ? " · WhatsApp opt-in" : " · no WhatsApp opt-in"}</span>}
+                        {lead.email && <span className="min-w-0 break-all text-slate-300">{lead.email}{lead.email_opt_in ? " · email opt-in" : " · no email opt-in"}</span>}
+                        {lead.phone && <span className="min-w-0 break-all text-slate-300">{lead.phone}{lead.whatsapp_opt_in ? " · WhatsApp opt-in" : " · no WhatsApp opt-in"}</span>}
                       </div>
-                      {lead.notes && <p className="mt-3 whitespace-pre-wrap text-sm leading-5 text-slate-300">{lead.notes}</p>}
-                      {lead.source_url && <a href={lead.source_url && isSafeHttpUrl(lead.source_url) ? lead.source_url : undefined} target="_blank" rel="noreferrer" className="mt-3 inline-block break-all text-xs font-bold text-sky-300 underline">Open source post / profile</a>}
+                      {lead.notes && <p className="mt-3 max-w-full whitespace-pre-wrap break-words text-sm leading-5 text-slate-300 [overflow-wrap:anywhere]">{lead.notes}</p>}
+                      {draftsByLead[lead.id] && (
+                        <div className="mt-4 min-w-0 rounded-xl border border-lime-400/30 bg-lime-400/5 p-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-xs font-black uppercase tracking-wide text-lime-300">Message to send</p>
+                            <button type="button" onClick={() => void copyDraft(lead)} className="rounded-lg bg-lime-400 px-3 py-1.5 text-xs font-black text-slate-950">
+                              {copiedLeadId === lead.id ? "Copied ✓" : "Copy message"}
+                            </button>
+                          </div>
+                          <p className="mt-2 max-w-full whitespace-pre-wrap break-words text-sm leading-5 text-slate-200 [overflow-wrap:anywhere]">{draftsByLead[lead.id].draft_text}</p>
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            <button type="button" onClick={() => void copyDraft(lead)} className="rounded-lg bg-lime-400 px-3 py-2 text-xs font-black text-slate-950">1. Copy message</button>
+                            {lead.source_url && isSafeHttpUrl(lead.source_url) && (
+                              <a href={lead.source_url} target="_blank" rel="noreferrer" className="rounded-lg border border-sky-400/50 px-3 py-2 text-xs font-black text-sky-300">2. Open profile / post</a>
+                            )}
+                            <span className="rounded-lg border border-slate-700 px-3 py-2 text-xs font-bold text-slate-400">3. Send there, then Log completed outreach →</span>
+                          </div>
+                        </div>
+                      )}
+                      {lead.source_url && <a href={lead.source_url && isSafeHttpUrl(lead.source_url) ? lead.source_url : undefined} target="_blank" rel="noreferrer" className="mt-3 inline-block max-w-full break-all text-xs font-bold text-sky-300 underline [overflow-wrap:anywhere]">Open source post / profile</a>}
                       {lead.first_contacted_at && <p className="mt-2 text-xs text-slate-500">First reached: {formatDate(lead.first_contacted_at)} · Last contact: {formatDate(lead.last_contacted_at)} ({lead.last_contact_channel || "—"})</p>}
                     </div>
-                    <div className="flex w-full flex-col gap-2 lg:max-w-[230px]">
+                    <div className="flex w-full min-w-0 flex-col gap-2">
                       <label className="text-xs font-semibold text-slate-400">
                         Pipeline status
                         <select value={lead.status} onChange={(event) => void updateStatus(lead, event.target.value as LeadStatus)} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white">
@@ -768,7 +815,7 @@ export default function FthLeadCentre() {
           </div>
         </section>
 
-        <aside className="rounded-3xl border border-slate-800 bg-slate-900 p-5 sm:p-6">
+        <aside className="min-w-0 rounded-3xl border border-slate-800 bg-slate-900 p-5 sm:p-6">
           <h3 className="text-xl font-black">Recent activity</h3>
           <p className="mt-1 text-sm text-slate-400">Latest 30 recorded events</p>
           <div className="mt-4 space-y-3">
@@ -778,7 +825,7 @@ export default function FthLeadCentre() {
                 <p className="text-sm font-bold text-slate-200">{ACTIVITY_LABELS[activity.activity_type]}</p>
                 <p className="mt-1 text-xs text-slate-400">{leadNameById.get(activity.lead_id) || "Prospect"} · {activity.channel || "manual"}</p>
                 <p className="mt-1 text-[11px] text-slate-500">{formatDate(activity.created_at)}</p>
-                {activity.details && <p className="mt-1 text-xs leading-4 text-slate-400">{activity.details}</p>}
+                {activity.details && <p className="mt-1 break-words text-xs leading-4 text-slate-400 [overflow-wrap:anywhere]">{activity.details}</p>}
               </div>
             ))}
           </div>
